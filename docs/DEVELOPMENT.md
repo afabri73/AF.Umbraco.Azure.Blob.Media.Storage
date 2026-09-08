@@ -18,6 +18,7 @@ dotnet build src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media
 dotnet build src/Umbraco.Cms.15.x/Umbraco.Cms.15.x.csproj
 dotnet build src/Umbraco.Cms.16.x/Umbraco.Cms.16.x.csproj
 dotnet build src/Umbraco.Cms.17.x/Umbraco.Cms.17.x.csproj
+dotnet build src/Umbraco.Cms.18.x/Umbraco.Cms.18.x.csproj
 ```
 
 ## Run Host Sample
@@ -27,6 +28,17 @@ dotnet run --project src/Umbraco.Cms.17.x/Umbraco.Cms.17.x.csproj
 ```
 
 Configure `appsettings.Local.json` for selected host before run.
+
+VS Code provides Kestrel and IIS Express Run and Debug profiles for every compatibility host. The host endpoints are:
+
+| Host | Framework | HTTP | HTTPS |
+|---|---|---|---|
+| Umbraco 15 | .NET 9 / .NET 10 | `http://localhost:5015` | `https://localhost:44375` |
+| Umbraco 16 | .NET 9 / .NET 10 | `http://localhost:5016` | `https://localhost:44376` |
+| Umbraco 17 | .NET 10 | `http://localhost:5017` | `https://localhost:44377` |
+| Umbraco 18 | .NET 10 | `http://localhost:5018` | `https://localhost:44378` |
+
+For Umbraco 18, set `Umbraco:CMS:Imaging:HMACSecretKey` in the git-ignored `appsettings.Local.json`. Keep the tracked placeholder empty.
 
 ## Recommended Local Test Matrix
 

@@ -40,6 +40,7 @@ Additional notes:
 - `src/Umbraco.Cms.15.x/`
 - `src/Umbraco.Cms.16.x/`
 - `src/Umbraco.Cms.17.x/`
+- `src/Umbraco.Cms.18.x/`
 
 These projects are used for local testing and smoke checks across Umbraco majors.
 

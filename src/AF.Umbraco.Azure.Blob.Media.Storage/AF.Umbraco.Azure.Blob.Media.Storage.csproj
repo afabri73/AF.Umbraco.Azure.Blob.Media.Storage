@@ -8,9 +8,9 @@
     <Authors>Adriano Fabri</Authors>
     <Version>1.0.0</Version>
     <Copyright>©2026 Adriano Fabri</Copyright>
-    <Description>Azure Blob media storage provider for Umbraco 15/16/17 (.NET 9/10). Built on Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp, it configures Azure Blob media filesystem and ImageSharp cache with auto-composition (no Program.cs changes required), startup fail-fast checks (required settings, connectivity, container checks) and configurable ImageSharp cache-retention cleanup.</Description>
+    <Description>Azure Blob media storage provider for Umbraco 15/16/17/18 (.NET 9/10). Built on Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp, it configures Azure Blob media filesystem and ImageSharp cache with auto-composition (no Program.cs changes required), startup fail-fast checks (required settings, connectivity, container checks) and configurable ImageSharp cache-retention cleanup.</Description>
     <PackageId>AF.Umbraco.Azure.Blob.Media.Storage</PackageId>
-    <PackageTags>umbraco;azure;azureblob;media;filesystemprovider;images;storage;umbraco15;umbraco16;umbraco17;dotnet9;dotnet10;umbraco-marketplace</PackageTags>
+    <PackageTags>umbraco;azure;azureblob;media;filesystemprovider;images;storage;umbraco15;umbraco16;umbraco17;umbraco18;dotnet9;dotnet10;umbraco-marketplace</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/afabri73/AF.Umbraco.Azure.Blob.Media.Storage</PackageProjectUrl>
     <RepositoryUrl>https://github.com/afabri73/AF.Umbraco.Azure.Blob.Media.Storage</RepositoryUrl>
@@ -30,8 +30,8 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[15.0.0,18.0.0)" />
-    <PackageReference Include="Umbraco.StorageProviders.AzureBlob" Version="[15.0.0,18.0.0)" />
-    <PackageReference Include="Umbraco.StorageProviders.AzureBlob.ImageSharp" Version="[15.0.0,18.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[15.0.0,19.0.0)" />
+    <PackageReference Include="Umbraco.StorageProviders.AzureBlob" Version="[15.0.0,19.0.0)" />
+    <PackageReference Include="Umbraco.StorageProviders.AzureBlob.ImageSharp" Version="[15.0.0,19.0.0)" />
   </ItemGroup>
 </Project>

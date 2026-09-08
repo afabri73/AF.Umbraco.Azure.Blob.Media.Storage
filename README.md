@@ -1,6 +1,6 @@
 # AF.Umbraco.Azure.Blob.Media.Storage
 
-Azure Blob media storage provider for Umbraco 15/16/17 on .NET 9/10.
+Azure Blob media storage provider for Umbraco 15/16/17/18 on .NET 9/10.
 
 This package configures Umbraco to use Azure Blob for:
 
@@ -14,8 +14,8 @@ This package configures Umbraco to use Azure Blob for:
 
 ## Compatibility
 
-- Umbraco CMS: `15.x`, `16.x`, `17.x`
-- .NET: `9.0`, `10.0`
+- Umbraco CMS: `15.x`, `16.x`, `17.x`, `18.x`
+- .NET: `9.0`, `10.0` (Umbraco 18.x requires `10.0`)
 
 ## Dependencies
 
@@ -23,8 +23,19 @@ This package configures Umbraco to use Azure Blob for:
 - `Umbraco.StorageProviders.AzureBlob.ImageSharp`
 
 ## Test hosts and smoke CI
-- Local compatibility hosts are included under src/Umbraco.Cms.15.x, src/Umbraco.Cms.16.x, and src/Umbraco.Cms.17.x.
-- Each host supports local overrides through appsettings.Local.json.
+
+- Local compatibility hosts are included under `src/Umbraco.Cms.15.x`, `src/Umbraco.Cms.16.x`, `src/Umbraco.Cms.17.x`, and `src/Umbraco.Cms.18.x`.
+- Each host supports local overrides through `appsettings.Local.json`.
+- VS Code Run and Debug configurations and their build tasks are available for every compatibility host.
+
+| Host | HTTP | HTTPS |
+|---|---|---|
+| Umbraco 15 | `http://localhost:5015` | `https://localhost:44375` |
+| Umbraco 16 | `http://localhost:5016` | `https://localhost:44376` |
+| Umbraco 17 | `http://localhost:5017` | `https://localhost:44377` |
+| Umbraco 18 | `http://localhost:5018` | `https://localhost:44378` |
+
+Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.json` contains an empty placeholder; set the real value only in the git-ignored `appsettings.Local.json`.
 
 ## Installation
 

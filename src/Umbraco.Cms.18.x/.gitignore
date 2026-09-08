@@ -1,0 +1,22 @@
+# Project build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+
+# Umbraco runtime artifacts for local development
+umbraco/Data/
+umbraco/Logs/
+wwwroot/media/
+wwwroot/cache/
+wwwroot/umbraco/
+
+# Generated schemas and local-only configuration
+appsettings-schema.json
+appsettings-schema.*.json
+umbraco-package-schema.json
+appsettings.Local.json
+appsettings.*.local.json
+*.pfx
+*.publishsettings
+orleans.codegen.cs

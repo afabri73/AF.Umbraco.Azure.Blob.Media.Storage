@@ -38,9 +38,10 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
             {
                 if (Environment.GetEnvironmentVariable("AF_SMOKE_TESTS") == "1")
                 {
-                    options.AddFilter(new UmbracoPipelineFilter(
-                        "AzureBlobSmokeTests",
-                        prePipeline: app => app.UseMiddleware<AzureBlobSmokeTestsMiddleware>()));
+                    options.AddFilter(new UmbracoPipelineFilter("AzureBlobSmokeTests")
+                    {
+                        PrePipeline = app => app.UseMiddleware<AzureBlobSmokeTestsMiddleware>()
+                    });
                 }
             });
         }

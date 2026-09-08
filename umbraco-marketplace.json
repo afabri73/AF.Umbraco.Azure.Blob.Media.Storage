@@ -7,7 +7,7 @@
       "ImageUrl": "https://avatars.githubusercontent.com/u/6714121?s=400&u=154a98a8bd78a87af042628f2c6b0ef1e8a9d0ea&v=4"
     },
     "Category": "Developer Tools",
-    "Description": "Azure Blob media storage provider for Umbraco 15/16/17 (.NET 9/10). Built on Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp, it configures Azure Blob media filesystem and ImageSharp cache with auto-composition (no Program.cs changes required), startup fail-fast checks (required settings, connectivity, container checks) and configurable ImageSharp cache-retention cleanup.",
+    "Description": "Azure Blob media storage provider for Umbraco 15/16/17/18 (.NET 9/10). Built on Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp, it configures Azure Blob media filesystem and ImageSharp cache with auto-composition (no Program.cs changes required), startup fail-fast checks (required settings, connectivity, container checks) and configurable ImageSharp cache-retention cleanup.",
     "DocumentationUrl": "https://github.com/afabri73/AF.Umbraco.Azure.Blob.Media.Storage?tab=readme-ov-file#readme-ov-file",
     "LicenseTypes": [ "Free" ],
     "LicensesUrl": "https://github.com/afabri73/AF.Umbraco.Azure.Blob.Media.Storage?tab=readme-ov-file#MIT-1-ov-file",
@@ -52,6 +52,7 @@
       "Umbraco 15",
       "Umbraco 16",
       "Umbraco 17",
+      "Umbraco 18",
       ".NET 9",
       ".NET 10"
     ],

@@ -23,7 +23,7 @@ Core package dependencies:
 - `Umbraco.StorageProviders.AzureBlob`
 - `Umbraco.StorageProviders.AzureBlob.ImageSharp`
 
-When upgrading, verify compatibility across all supported Umbraco majors (15/16/17).
+When upgrading, verify compatibility across all supported Umbraco majors (15/16/17/18).
 
 ## Operational Regression Checklist
 

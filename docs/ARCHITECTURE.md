@@ -10,6 +10,13 @@ Design goals:
 - deterministic startup checks (fail-fast)
 - explicit and predictable media/cache storage behavior
 
+Compatibility validation hosts:
+
+- `src/Umbraco.Cms.15.x` (`net9.0`, `net10.0`)
+- `src/Umbraco.Cms.16.x` (`net9.0`, `net10.0`)
+- `src/Umbraco.Cms.17.x` (`net10.0`)
+- `src/Umbraco.Cms.18.x` (`net10.0`)
+
 ## High-Level Components
 
 - `AzureBlobComposer`
@@ -24,6 +31,8 @@ Design goals:
 ## Registration Model
 
 Package registration is composer-driven (`IComposer`) and runs after ImageSharp composition.
+
+Pipeline filters use the single-argument `UmbracoPipelineFilter` constructor and assign `PrePipeline` through an object initializer. This avoids the constructor-signature difference introduced by Umbraco 18 while preserving compatibility with Umbraco 15-17.
 
 At compose time:
 

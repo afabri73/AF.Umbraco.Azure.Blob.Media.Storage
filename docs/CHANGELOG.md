@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added Umbraco 18.x compatibility by widening the Umbraco and Azure Blob storage-provider dependency ranges to `[15.0.0,19.0.0)`.
+- Updated `AzureBlobComposer` to use the version-stable single-argument `UmbracoPipelineFilter` constructor and `PrePipeline` property assignment across Umbraco 15-18.
+- Added a dedicated `Umbraco.Cms.18.x` compatibility host targeting .NET 10 with Umbraco CMS 18.1.1 and the official Azure Blob providers 18.0.0.
+- Added VS Code Run and Debug configurations and matching build tasks for all Umbraco 15.x, 16.x, 17.x, and 18.x hosts.
+- Aligned host HTTP/HTTPS ports with the S3 package compatibility matrix: `5015`/`44375`, `5016`/`44376`, `5017`/`44377`, and `5018`/`44378`.
+
 ## 1.0.0
 
 - First public release.

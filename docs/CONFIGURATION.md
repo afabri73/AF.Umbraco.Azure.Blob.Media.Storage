@@ -158,5 +158,6 @@ For multiple Umbraco hosts sharing one storage account:
 - Umbraco 15: `umbraco15-media`, `umbraco15-cache`
 - Umbraco 16: `umbraco16-media`, `umbraco16-cache`
 - Umbraco 17: `umbraco17-media`, `umbraco17-cache`
+- Umbraco 18: `umbraco18-media`, `umbraco18-cache`
 
 This prevents cross-host blob mixing.
