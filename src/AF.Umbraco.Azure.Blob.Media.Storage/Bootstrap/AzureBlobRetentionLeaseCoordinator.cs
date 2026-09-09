@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Azure;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Azure.Storage.Blobs.Specialized;
 using Microsoft.Extensions.Logging;
 
@@ -62,7 +63,7 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
                 .UploadAsync(BinaryData.FromString("AF Umbraco Azure Blob cache-retention lease"), overwrite: false, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (RequestFailedException ex) when (ex.Status == 409)
+        catch (RequestFailedException ex) when (IsCoordinationBlobProvisioningContention(ex))
         {
             // The coordination blob is intentionally shared by all instances using this cache root.
         }
@@ -73,15 +74,34 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
             await leaseClient.AcquireAsync(LeaseDuration, cancellationToken: cancellationToken).ConfigureAwait(false);
             return new RenewableBlobLease(leaseClient, logger);
         }
-        catch (RequestFailedException ex) when (ex.Status == 409)
+        catch (RequestFailedException ex) when (IsLeaseAcquisitionContention(ex))
         {
             logger.LogDebug(
-                "{LogPrefix} Cache retention sweep skipped because another instance owns lease blob '{LeaseBlobName}'.",
+                "{LogPrefix} Cache retention sweep skipped because another instance owns lease blob '{LeaseBlobName}' ({Status}/{ErrorCode}).",
                 LogPrefix,
-                leaseBlobName);
+                leaseBlobName,
+                ex.Status,
+                ex.ErrorCode);
             return null;
         }
     }
+
+    /// <summary>
+    /// Determines whether provisioning found the shared coordination blob already created or leased.
+    /// </summary>
+    /// <param name="exception">The Azure Blob service failure.</param>
+    /// <returns><see langword="true"/> only for expected provisioning contention.</returns>
+    internal static bool IsCoordinationBlobProvisioningContention(RequestFailedException exception) =>
+        (exception.Status == 409 && exception.ErrorCode == BlobErrorCode.BlobAlreadyExists.ToString()) ||
+        (exception.Status == 412 && exception.ErrorCode == BlobErrorCode.LeaseIdMissing.ToString());
+
+    /// <summary>
+    /// Determines whether lease acquisition found an existing active lease owner.
+    /// </summary>
+    /// <param name="exception">The Azure Blob service failure.</param>
+    /// <returns><see langword="true"/> only for expected lease-acquisition contention.</returns>
+    internal static bool IsLeaseAcquisitionContention(RequestFailedException exception) =>
+        exception.Status == 409 && exception.ErrorCode == BlobErrorCode.LeaseAlreadyPresent.ToString();
 
     private sealed class RenewableBlobLease : IAzureBlobRetentionLease
     {

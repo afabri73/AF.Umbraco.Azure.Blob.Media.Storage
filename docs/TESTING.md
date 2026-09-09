@@ -27,11 +27,11 @@ The current regression suite verifies:
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The storage-independent suite currently runs 33 tests on each target framework. One additional Azurite regression test and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
+The storage-independent suite currently runs 40 tests on each target framework. Two additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
 
-## Azurite Lease Regression
+## Azurite Lease Regressions
 
-The opt-in integration test creates a uniquely named temporary container, acquires the retention lease, breaks it externally, waits for renewal failure, verifies that lease loss is signalled, and confirms safe reacquisition by another coordinator. The temporary container is deleted in a `finally` block.
+The opt-in integration tests create uniquely named temporary containers. One test keeps the first retention lease active and verifies that a competing coordinator returns without a lease, leaves the owner uninterrupted, and emits no operational warning or error. The other test breaks the lease externally, waits for renewal failure, verifies that lease loss is signalled, and confirms safe reacquisition by another coordinator. Each temporary container is deleted in a `finally` block.
 
 Provide an Azurite connection string and run the test on both target frameworks:
 

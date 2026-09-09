@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.12
+
+- Handled expected coordination-blob contention by Azure service error code, including `BlobAlreadyExists`, `LeaseIdMissing`, and `LeaseAlreadyPresent` responses.
+- Preserved propagation of unrelated Azure Blob `409` and `412` failures instead of treating every conflict or precondition failure as normal contention.
+- Added deterministic error-classification coverage and an Azurite regression for concurrent retention coordinators.
+
 ## 1.0.11
 
 - Added an opt-in Azure integration test that authenticates exclusively with Managed Identity.

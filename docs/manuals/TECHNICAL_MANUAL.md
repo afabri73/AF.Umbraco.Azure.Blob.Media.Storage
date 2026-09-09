@@ -58,13 +58,13 @@ For passwordless Azure deployments, grant `Storage Blob Data Contributor` at the
 
 Retention is disabled by default. When enabled, it lists and deletes only blobs below the effective ImageSharp `ContainerRootPath`. Empty roots resolve to `cache`.
 
-In load-balanced deployments, instances coordinate through a renewable Azure Blob lease. Only the lease owner enumerates and deletes during a sweep, and renewal failure cancels the active sweep before it can continue without guaranteed ownership. `MaxBlobsPerSweep` bounds storage work, `SweepJitterSeconds` spreads schedules, and completion logs report scanned, deleted, failed, limit-reached, and duration metrics.
+In load-balanced deployments, instances coordinate through a renewable Azure Blob lease. Only the lease owner enumerates and deletes during a sweep, and expected blob or lease contention is classified by Azure service error code and skipped without an operational warning. Unrelated storage conflicts continue through normal failure handling. Renewal failure cancels the active sweep before it can continue without guaranteed ownership. `MaxBlobsPerSweep` bounds storage work, `SweepJitterSeconds` spreads schedules, and completion logs report scanned, deleted, failed, limit-reached, and duration metrics.
 
 ## Deployment
 
 1. Provision the database, storage account, and containers.
 2. Provide secrets through the deployment platform.
-3. Install the validated NuGet package version `1.0.11`.
+3. Install the validated NuGet package version `1.0.12`.
 4. Keep `AF_SMOKE_TESTS` disabled.
 5. Run the Managed Identity integration test when passwordless authentication is configured.
 6. Start one instance and verify startup logs.

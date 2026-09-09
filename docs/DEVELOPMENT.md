@@ -19,7 +19,7 @@ dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --
 dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj -c Release
 ```
 
-Set `AFUABMS_AZURITE_CONNECTION_STRING` and filter on `Category=Azurite` to run the storage-backed forced lease-loss regression. The test uses and deletes a uniquely named `afuabms-it-*` container.
+Set `AFUABMS_AZURITE_CONNECTION_STRING` and filter on `Category=Azurite` to run the storage-backed lease-contention and forced lease-loss regressions. Each test uses and deletes a uniquely named `afuabms-it-*` container.
 
 The Azure Managed Identity integration test must run on an Azure host with pre-provisioned verification containers. It validates `ValidateOnly` and the required data-plane RBAC operations without accepting developer credentials. See [Testing](TESTING.md) for its environment variables and isolation requirements.
 
@@ -120,7 +120,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current validated release version is `1.0.11`. Use the exact generated package version when running the verifier.
+The current validated release version is `1.0.12`. Use the exact generated package version when running the verifier.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

@@ -7,7 +7,7 @@ This guide is for Umbraco developers and operators who install and configure the
 ## Install
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.11
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.12
 ```
 
 No additional package call is required in `Program.cs`; Umbraco discovers the package composer automatically.

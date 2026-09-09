@@ -41,7 +41,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.11
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.12
 ```
 
 ## Build and Test
@@ -53,7 +53,7 @@ dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.
 dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --no-restore
 ```
 
-Set `AFUABMS_AZURITE_CONNECTION_STRING` and run the `Category=Azurite` test filter to execute the storage-backed lease-loss regression. See [Testing](docs/TESTING.md) for the command and safety notes.
+Set `AFUABMS_AZURITE_CONNECTION_STRING` and run the `Category=Azurite` test filter to execute the storage-backed lease-contention and lease-loss regressions. See [Testing](docs/TESTING.md) for the command and safety notes.
 
 Generate a local NuGet package only when release metadata is ready:
 
