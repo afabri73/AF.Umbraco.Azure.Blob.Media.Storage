@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.1
+
+- Updated startup validation to reuse the named provider clients, preserving custom factories, Managed Identity credentials, endpoints, and retry policies.
+- Added `CreateIfMissing` and `ValidateOnly` startup modes with explicit missing-container, timeout, cancellation, and authorization error behavior.
 - Added repository-wide English language governance for source comments, XML documentation, project documentation, manuals, and commit messages.
 - Added shared editor settings for encoding, line endings, indentation, whitespace, and C# import validation.
 - Added .NET 9 and .NET 10 regression tests for ImageSharp cache-root normalization, composer ordering, and Development-only smoke endpoints.
