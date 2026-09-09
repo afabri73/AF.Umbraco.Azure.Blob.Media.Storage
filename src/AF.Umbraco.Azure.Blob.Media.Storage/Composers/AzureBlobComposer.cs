@@ -36,6 +36,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
 
             if (Environment.GetEnvironmentVariable("AF_SMOKE_TESTS") == "1")
             {
+                builder.Services.AddHttpClient("AFUABMS-Smoke");
                 builder.Services.TryAddTransient<AzureBlobSmokeTestsMiddleware>();
             }
             builder.Services.TryAddSingleton<IAzureBlobRetentionLeaseCoordinator, AzureBlobRetentionLeaseCoordinator>();

@@ -106,6 +106,9 @@ jq -n \
       },
       Storage: {
         AzureBlob: {
+          Startup: {
+            Mode: "CreateIfMissing"
+          },
           Media: {
             ConnectionString: $connectionString,
             ContainerName: $mediaContainer
@@ -151,8 +154,17 @@ fi
 response="$(curl -fsS -X POST "http://127.0.0.1:${port}/smoke/media-upload")"
 echo "$response"
 
-if [[ "$response" != *'"exists":true'* ]]; then
+if [[ "$response" != *'"exists":true'* || "$response" != *'"content":"smoke-overwrite"'* ]]; then
   echo "Media upload smoke test failed: unexpected response." >&2
+  cat "$log_file" >&2 || true
+  exit 1
+fi
+
+transformation_response="$(curl -fsS -X POST "http://127.0.0.1:${port}/smoke/image-transform")"
+echo "$transformation_response"
+
+if [[ "$transformation_response" != *'"transformations":4'* || "$transformation_response" != *'"missingStatus":404'* ]]; then
+  echo "Image transformation smoke test failed: unexpected response." >&2
   cat "$log_file" >&2 || true
   exit 1
 fi

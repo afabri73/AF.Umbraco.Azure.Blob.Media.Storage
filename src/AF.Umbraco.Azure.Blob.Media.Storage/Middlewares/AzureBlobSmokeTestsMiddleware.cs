@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -15,13 +17,17 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
     /// </summary>
     /// <param name="fileSystemProvider">The provider used to resolve the configured media filesystem.</param>
     /// <param name="hostEnvironment">The host environment used to prevent diagnostics from running outside Development.</param>
+    /// <param name="httpClientFactory">The factory used for loopback ImageSharp pipeline requests.</param>
     /// <param name="logger">The structured logger for smoke-test failures and cleanup warnings.</param>
     public class AzureBlobSmokeTestsMiddleware(
         IAzureBlobFileSystemProvider fileSystemProvider,
         IHostEnvironment hostEnvironment,
+        IHttpClientFactory httpClientFactory,
         ILogger<AzureBlobSmokeTestsMiddleware> logger) : IMiddleware
     {
         private const string LogPrefix = "[AFUABMS]";
+        private const string SmokeHttpClientName = "AFUABMS-Smoke";
+        private const string SmokePngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
         /// <summary>
         /// Handles smoke endpoints and delegates non-smoke requests to the next middleware.
@@ -76,9 +82,12 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                     fileSystem = fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
                     path = $"/smoke/{Guid.NewGuid():N}.txt";
 
-                    using var payload = new MemoryStream(Encoding.UTF8.GetBytes("smoke-upload"));
-                    fileSystem.AddFile(path, payload, true);
+                    using var initialPayload = new MemoryStream(Encoding.UTF8.GetBytes("smoke-upload"));
+                    fileSystem.AddFile(path, initialPayload, true);
                     fileCreated = true;
+
+                    using var overwritePayload = new MemoryStream(Encoding.UTF8.GetBytes("smoke-overwrite"));
+                    fileSystem.AddFile(path, overwritePayload, true);
 
                     if (!fileSystem.FileExists(path))
                     {
@@ -122,7 +131,128 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                 }
             }
 
+            if (HttpMethods.IsPost(context.Request.Method) && context.Request.Path == "/smoke/image-transform")
+            {
+                await RunImageTransformationSmokeAsync(context).ConfigureAwait(false);
+                return;
+            }
+
             await next(context);
+        }
+
+        private async Task RunImageTransformationSmokeAsync(HttpContext context)
+        {
+            if (!IsLoopbackHost(context.Request.Host.Host))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await context.Response.WriteAsync("Image transformation smoke checks require a loopback host.");
+                return;
+            }
+
+            IAzureBlobFileSystem? fileSystem = null;
+            string? imagePath = null;
+            bool fileCreated = false;
+
+            try
+            {
+                fileSystem = fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
+                imagePath = $"/smoke/{Guid.NewGuid():N}.png";
+                using var payload = new MemoryStream(Convert.FromBase64String(SmokePngBase64));
+                fileSystem.AddFile(imagePath, payload, true);
+                fileCreated = true;
+
+                Uri mediaUri = BuildLoopbackMediaUri(context, fileSystem.GetUrl(imagePath));
+                string[] transformationQueries =
+                [
+                    "width=1",
+                    "height=1",
+                    "width=1&height=1&mode=crop",
+                    "width=1&v=smoke"
+                ];
+                HttpClient httpClient = httpClientFactory.CreateClient(SmokeHttpClientName);
+
+                foreach (string query in transformationQueries)
+                {
+                    Uri requestUri = new UriBuilder(mediaUri) { Query = query }.Uri;
+                    using HttpResponseMessage response = await httpClient
+                        .GetAsync(requestUri, context.RequestAborted)
+                        .ConfigureAwait(false);
+                    byte[] content = await response.Content
+                        .ReadAsByteArrayAsync(context.RequestAborted)
+                        .ConfigureAwait(false);
+
+                    if (response.StatusCode != HttpStatusCode.OK ||
+                        response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true ||
+                        content.Length == 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"Image transformation request '{query}' returned status {(int)response.StatusCode} or invalid image content.");
+                    }
+                }
+
+                string missingPath = $"/smoke/missing-{Guid.NewGuid():N}.png";
+                Uri missingUri = BuildLoopbackMediaUri(context, fileSystem.GetUrl(missingPath));
+                using HttpResponseMessage missingResponse = await httpClient
+                    .GetAsync(missingUri, context.RequestAborted)
+                    .ConfigureAwait(false);
+                if (missingResponse.StatusCode != HttpStatusCode.NotFound)
+                {
+                    throw new InvalidOperationException(
+                        $"Missing media returned status {(int)missingResponse.StatusCode} instead of 404.");
+                }
+
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsync(
+                    "{\"status\":\"ok\",\"transformations\":4,\"missingStatus\":404}",
+                    context.RequestAborted);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{LogPrefix} Image transformation smoke test failed.", LogPrefix);
+                context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                await context.Response.WriteAsync("Image transformation smoke test failed.");
+            }
+            finally
+            {
+                if (fileCreated && fileSystem is not null && imagePath is not null)
+                {
+                    try
+                    {
+                        fileSystem.DeleteFile(imagePath);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogWarning(
+                            ex,
+                            "{LogPrefix} Unable to remove smoke-test image '{Path}'.",
+                            LogPrefix,
+                            imagePath);
+                    }
+                }
+            }
+        }
+
+        private static Uri BuildLoopbackMediaUri(HttpContext context, string mediaUrl)
+        {
+            Uri baseUri = new($"{context.Request.Scheme}://{context.Request.Host.Value}");
+            string localPath = Uri.TryCreate(mediaUrl, UriKind.Absolute, out Uri? absoluteMediaUri)
+                ? absoluteMediaUri.PathAndQuery
+                : mediaUrl.TrimStart('~');
+            return new Uri(baseUri, localPath);
+        }
+
+        private static bool IsLoopbackHost(string host)
+        {
+            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return IPAddress.TryParse(host, out IPAddress? address) && IPAddress.IsLoopback(address);
         }
     }
 }

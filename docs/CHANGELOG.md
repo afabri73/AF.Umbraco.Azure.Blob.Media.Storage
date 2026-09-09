@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.3
+
+- Added startup, retention, composer, and Azure Blob ImageSharp cache regression coverage on .NET 9 and .NET 10.
+- Extended storage smoke coverage to verify upload, overwrite, read-back, final cleanup, ImageSharp `width`, `height`, and crop transformations, non-transform query parameters, and missing-media `404` behavior.
+
 ## 1.0.2
 
 - Added renewable Blob lease coordination for cache retention across multiple application instances.
