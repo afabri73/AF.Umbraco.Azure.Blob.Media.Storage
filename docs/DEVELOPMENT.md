@@ -108,7 +108,7 @@ Typical fail-fast causes:
 - missing `Media` or `ImageSharp` section
 - missing `ConnectionString` or `ContainerName`
 - invalid storage credentials or endpoint
-- unsupported `Startup:Mode`
+- unsupported `AFUABMS:Startup:Mode`
 - insufficient permissions for container existence/creation or blob data operations
 - missing pre-provisioned containers in `ValidateOnly` mode
 

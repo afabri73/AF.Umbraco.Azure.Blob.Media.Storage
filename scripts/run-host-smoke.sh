@@ -91,6 +91,11 @@ jq -n \
       umbracoDbDSN: $dbDsn,
       ProviderName: $dbProvider
     },
+    AFUABMS: {
+      Startup: {
+        Mode: "CreateIfMissing"
+      }
+    },
     Umbraco: {
       CMS: {
         Imaging: {
@@ -106,9 +111,6 @@ jq -n \
       },
       Storage: {
         AzureBlob: {
-          Startup: {
-            Mode: "CreateIfMissing"
-          },
           Media: {
             ConnectionString: $connectionString,
             ContainerName: $mediaContainer

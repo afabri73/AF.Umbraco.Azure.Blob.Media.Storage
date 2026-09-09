@@ -86,7 +86,7 @@ The `Startup` and `ImageSharp:CacheRetention` sections are also optional. The pa
 
 Configuration path:
 
-- `Umbraco:Storage:AzureBlob:Startup:Mode`
+- `AFUABMS:Startup:Mode`
 
 The `Startup` section and its `Mode` key are optional. When omitted, `Mode` defaults to `CreateIfMissing`.
 
@@ -142,12 +142,14 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
 
 ```json
 {
+  "AFUABMS": {
+    "Startup": {
+      "Mode": "CreateIfMissing"
+    }
+  },
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
-        "Startup": {
-          "Mode": "CreateIfMissing"
-        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17",

@@ -35,6 +35,7 @@ Responsibilities:
 - requires keys per section:
   - `ConnectionString`
   - `ContainerName`
+- reads the optional startup mode from `AFUABMS:Startup:Mode`
 - creates each client from the corresponding named provider options
 - supports `CreateIfMissing` (default) and `ValidateOnly` startup modes
 - creates missing containers only in `CreateIfMissing` mode

@@ -24,7 +24,7 @@ Grant the minimum permissions required by the enabled behavior:
 - ImageSharp reads and writes transformed cache blobs;
 - cache retention lists and deletes blobs under the effective cache prefix and manages the renewable lease on `.af-cache-retention.lock`.
 
-If production identities must not create containers, provision containers before deployment and select `Umbraco:Storage:AzureBlob:Startup:Mode=ValidateOnly`. Scope role assignments to the required account or containers and review the permissions included by the selected Azure built-in role.
+If production identities must not create containers, provision containers before deployment and select `AFUABMS:Startup:Mode=ValidateOnly`. Scope role assignments to the required account or containers and review the permissions included by the selected Azure built-in role.
 
 See [Authorize access to blobs using Microsoft Entra ID](https://learn.microsoft.com/en-us/azure/storage/blobs/authorize-access-azure-active-directory) and [Azure roles for Blob Storage](https://learn.microsoft.com/en-us/azure/storage/blobs/assign-azure-role-data-access).
 

@@ -21,7 +21,7 @@ Configure both:
 
 Each section requires a connection string and container name. Separate media and cache containers are recommended. If one container is shared, configure distinct roots.
 
-The default startup mode creates missing containers. Use `Umbraco:Storage:AzureBlob:Startup:Mode=ValidateOnly` when containers are pre-provisioned and the application must not create them.
+The default startup mode creates missing containers. Use `AFUABMS:Startup:Mode=ValidateOnly` when containers are pre-provisioned and the application must not create them.
 
 See [Configuration](../CONFIGURATION.md) for complete examples.
 

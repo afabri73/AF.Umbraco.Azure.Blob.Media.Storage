@@ -50,7 +50,7 @@ At compose time:
 1. Read `Media` and `ImageSharp` Azure Blob sections.
 2. Check required keys (`ConnectionString`, `ContainerName`).
 3. Resolve both `BlobContainerClient` instances from the named provider options.
-4. Apply the configured startup mode.
+4. Read and apply the optional `AFUABMS:Startup:Mode` setting.
    - `CreateIfMissing`: create either container when absent.
    - `ValidateOnly`: require both pre-provisioned containers without creating them.
 5. Continue boot only on success.

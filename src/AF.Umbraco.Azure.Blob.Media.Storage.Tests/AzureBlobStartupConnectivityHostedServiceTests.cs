@@ -190,7 +190,7 @@ public sealed class AzureBlobStartupConnectivityHostedServiceTests
 
         if (startupMode is not null)
         {
-            settings["Umbraco:Storage:AzureBlob:Startup:Mode"] = startupMode;
+            settings["AFUABMS:Startup:Mode"] = startupMode;
         }
 
         IConfiguration configuration = new ConfigurationBuilder()

@@ -1,10 +1,9 @@
 # Configuration
 
-## Configuration Root
+## Configuration Roots
 
-All settings are under:
-
-- `Umbraco:Storage:AzureBlob`
+- Official named filesystem settings are under `Umbraco:Storage:AzureBlob`.
+- Package-specific startup settings are under `AFUABMS` to avoid being interpreted as a named filesystem by the official Azure Blob JSON schema.
 
 ## Required Sections
 
@@ -34,7 +33,7 @@ If one section or one required key is missing, startup fails.
 
 Configuration path:
 
-- `Umbraco:Storage:AzureBlob:Startup:Mode`
+- `AFUABMS:Startup:Mode`
 
 The `Startup` section and `Mode` key are optional. If omitted, the package uses `CreateIfMissing`.
 
@@ -114,12 +113,14 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
 
 ```json
 {
+  "AFUABMS": {
+    "Startup": {
+      "Mode": "CreateIfMissing"
+    }
+  },
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
-        "Startup": {
-          "Mode": "CreateIfMissing"
-        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17-media"
@@ -138,12 +139,14 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
 
 ```json
 {
+  "AFUABMS": {
+    "Startup": {
+      "Mode": "ValidateOnly"
+    }
+  },
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
-        "Startup": {
-          "Mode": "ValidateOnly"
-        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17",
@@ -166,12 +169,14 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
 
 ```json
 {
+  "AFUABMS": {
+    "Startup": {
+      "Mode": "CreateIfMissing"
+    }
+  },
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
-        "Startup": {
-          "Mode": "CreateIfMissing"
-        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17-media",

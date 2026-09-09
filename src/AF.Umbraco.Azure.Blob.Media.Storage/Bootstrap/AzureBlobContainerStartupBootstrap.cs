@@ -25,6 +25,7 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
 {
     private const string LogPrefix = "[AFUABMS]";
     private const string StorageSectionPath = "Umbraco:Storage:AzureBlob";
+    private const string StartupModeSettingPath = "AFUABMS:Startup:Mode";
     private const string MediaFileSystemName = "Media";
     private const string ImageSharpFileSystemName = "ImageSharp";
 
@@ -53,7 +54,7 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
 
     private AzureBlobStartupMode ResolveStartupMode()
     {
-        string? configuredMode = configuration[$"{StorageSectionPath}:Startup:Mode"];
+        string? configuredMode = configuration[StartupModeSettingPath];
         if (string.IsNullOrWhiteSpace(configuredMode))
         {
             return AzureBlobStartupMode.CreateIfMissing;
