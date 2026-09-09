@@ -35,6 +35,9 @@ jobs:
       - name: Verify formatting
         run: dotnet format $SOLUTION_PATH --verify-no-changes --no-restore --verbosity quiet
 
+      - name: Verify smoke database isolation
+        run: scripts/test-run-host-smoke.sh
+
       - name: Build solution
         run: dotnet build $SOLUTION_PATH -c Release --no-restore --maxcpucount:1 /p:GeneratePackageOnBuild=false
 

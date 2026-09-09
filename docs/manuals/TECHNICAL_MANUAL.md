@@ -16,7 +16,7 @@ AF Umbraco Azure Blob Media Storage automatically configures the official Umbrac
 ## Local Setup
 
 1. Install .NET SDK 10. The SDK can build both package target frameworks.
-2. Provide SQL Server for the compatibility host.
+2. Provide SQL Server with a dedicated database for each compatibility host: `UMBRACO_15_FOR_PACKAGES`, `UMBRACO_16_FOR_PACKAGES`, `UMBRACO_17_FOR_PACKAGES`, and `UMBRACO_18_FOR_PACKAGES`. Never reuse a database across Umbraco majors because startup migrations can make it incompatible with an earlier host.
 3. Provide Azure Blob Storage or Azurite.
 4. Copy required values into the selected host's git-ignored `appsettings.Local.json`.
 5. Keep tracked configuration files unchanged and free of secrets.
@@ -64,7 +64,7 @@ In load-balanced deployments, instances coordinate through a renewable Azure Blo
 
 1. Provision the database, storage account, and containers.
 2. Provide secrets through the deployment platform.
-3. Install the validated NuGet package version `1.0.13`.
+3. Install the validated NuGet package version `1.0.14`.
 4. Keep `AF_SMOKE_TESTS` disabled.
 5. Run the Managed Identity integration test when passwordless authentication is configured.
 6. Start one instance and verify startup logs.

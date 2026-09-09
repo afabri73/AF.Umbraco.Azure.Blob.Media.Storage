@@ -14,10 +14,34 @@ project_dir="$(dirname "$project_path")"
 local_settings="$project_dir/appsettings.Local.json"
 log_file="$project_dir/smoke-${tfm}.log"
 pid_file="$project_dir/smoke-${tfm}.pid"
+project_name="$(basename "$project_dir")"
+
+case "$project_name" in
+  Umbraco.Cms.15.x)
+    umbraco_major="15"
+    recommended_database_name="UMBRACO_15_FOR_PACKAGES"
+    ;;
+  Umbraco.Cms.16.x)
+    umbraco_major="16"
+    recommended_database_name="UMBRACO_16_FOR_PACKAGES"
+    ;;
+  Umbraco.Cms.17.x)
+    umbraco_major="17"
+    recommended_database_name="UMBRACO_17_FOR_PACKAGES"
+    ;;
+  Umbraco.Cms.18.x)
+    umbraco_major="18"
+    recommended_database_name="UMBRACO_18_FOR_PACKAGES"
+    ;;
+  *)
+    echo "Unsupported smoke host project directory '$project_name'." >&2
+    exit 1
+    ;;
+esac
+
 default_azurite_cs="DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=YOUR-AZURITE-ACCOUNT-KEY;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
 connection_string="${AZURE_BLOB_CONNECTION_STRING:-$default_azurite_cs}"
-default_db_dsn='Server=localhost;Database=UMBRACO_17_FOR_PACKAGES;User ID=umbraco_packages_user;Password=YOUR-SQL-PASSWORD;Trust Server Certificate=True;Multiple Active Result Sets=True;Encrypt=True'
-db_dsn="${UMBRACO_DB_DSN:-$default_db_dsn}"
+db_dsn="${UMBRACO_DB_DSN:-}"
 db_provider="${UMBRACO_DB_PROVIDER:-Microsoft.Data.SqlClient}"
 default_unattended_password="YOUR-UNATTENDED-PASSWORD"
 unattended_password="${UMBRACO_UNATTENDED_PASSWORD:-$default_unattended_password}"
@@ -25,20 +49,13 @@ hmac_secret_key="${UMBRACO_HMAC_SECRET_KEY:-}"
 local_settings_backup=""
 local_settings_existed=false
 
-for required_command in curl dotnet jq; do
-  if ! command -v "$required_command" >/dev/null 2>&1; then
-    echo "Required command '$required_command' is not available." >&2
-    exit 1
-  fi
-done
-
 if [[ "$connection_string" == *"YOUR-AZURITE-ACCOUNT-KEY"* ]]; then
   echo "Set AZURE_BLOB_CONNECTION_STRING with a valid Azure Blob or Azurite key before running smoke tests." >&2
   exit 1
 fi
 
-if [[ "$db_dsn" == *"YOUR-SQL-PASSWORD"* ]]; then
-  echo "Set UMBRACO_DB_DSN with a valid SQL connection string before running smoke tests." >&2
+if [[ -z "$db_dsn" || "$db_dsn" == *"YOUR-SQL-PASSWORD"* ]]; then
+  echo "Set UMBRACO_DB_DSN with a valid SQL connection string for Umbraco ${umbraco_major}. Use the dedicated database '${recommended_database_name}' or another database used only by that major." >&2
   exit 1
 fi
 
@@ -51,6 +68,13 @@ if [[ "$project_path" == *"/Umbraco.Cms.18.x/"* && -z "$hmac_secret_key" ]]; the
   echo "Set UMBRACO_HMAC_SECRET_KEY before running the Umbraco 18 smoke host." >&2
   exit 1
 fi
+
+for required_command in curl dotnet jq; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    echo "Required command '$required_command' is not available." >&2
+    exit 1
+  fi
+done
 
 if [[ -f "$local_settings" ]]; then
   local_settings_backup="$(mktemp)"

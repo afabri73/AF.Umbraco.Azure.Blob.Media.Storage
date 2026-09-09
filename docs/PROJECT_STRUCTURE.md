@@ -58,6 +58,10 @@ These projects are used for local testing and smoke checks across Umbraco majors
 
 Automates host startup and smoke endpoint checks.
 
+- `scripts/test-run-host-smoke.sh`
+
+Verifies that every compatibility host requires an explicit DSN and reports its dedicated database name.
+
 - `scripts/verify-package.sh`
 
 Validates NuGet contents, dependency ranges, runtime types, and minimal consumer loading on .NET 9 and .NET 10.

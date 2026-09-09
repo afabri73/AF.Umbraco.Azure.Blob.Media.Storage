@@ -101,7 +101,22 @@ Environment overrides:
 - `UMBRACO_UNATTENDED_PASSWORD`
 - `UMBRACO_HMAC_SECRET_KEY` for the Umbraco 18 host
 
-The script requires `curl`, `dotnet`, and `jq` and restores any pre-existing `appsettings.Local.json` when it exits.
+`UMBRACO_DB_DSN` is mandatory for every invocation and must point to a database used only by that Umbraco major. Recommended database names are:
+
+| Host | Database |
+| --- | --- |
+| Umbraco 15 | `UMBRACO_15_FOR_PACKAGES` |
+| Umbraco 16 | `UMBRACO_16_FOR_PACKAGES` |
+| Umbraco 17 | `UMBRACO_17_FOR_PACKAGES` |
+| Umbraco 18 | `UMBRACO_18_FOR_PACKAGES` |
+
+Never reuse one of these databases for another major. Umbraco applies schema and content migrations during startup, and downgrading the resulting database is not supported. When `UMBRACO_DB_DSN` is missing, the script exits before creating local configuration and reports the recommended database for the selected host.
+
+The script requires `curl`, `dotnet`, and `jq` and restores any pre-existing `appsettings.Local.json` when it exits. Validate its database safeguards with:
+
+```bash
+scripts/test-run-host-smoke.sh
+```
 
 ## Debugging Startup Failures
 
@@ -120,7 +135,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current validated release version is `1.0.13`. Use the exact generated package version when running the verifier.
+The current validated release version is `1.0.14`. Use the exact generated package version when running the verifier.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

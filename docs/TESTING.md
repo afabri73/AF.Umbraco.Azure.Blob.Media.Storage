@@ -92,7 +92,31 @@ Optional environment variable:
 
 - `UMBRACO_DB_PROVIDER`
 
-The script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration, starts the selected host in Development, checks liveness, media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration.
+Provide `UMBRACO_DB_DSN` separately for every host and point it to a database dedicated to that Umbraco major:
+
+| Host | Recommended database |
+| --- | --- |
+| Umbraco 15 | `UMBRACO_15_FOR_PACKAGES` |
+| Umbraco 16 | `UMBRACO_16_FOR_PACKAGES` |
+| Umbraco 17 | `UMBRACO_17_FOR_PACKAGES` |
+| Umbraco 18 | `UMBRACO_18_FOR_PACKAGES` |
+
+Do not reuse a smoke database across major versions. Startup can migrate its schema and stored content forward, while downgrade migrations are not supported. With the common Azure Blob and unattended-install variables already exported, run every host with its own DSN:
+
+```bash
+UMBRACO_DB_DSN="<dsn-for-UMBRACO_15_FOR_PACKAGES>" scripts/run-host-smoke.sh src/Umbraco.Cms.15.x/Umbraco.Cms.15.x.csproj net9.0 5055 umbraco15
+UMBRACO_DB_DSN="<dsn-for-UMBRACO_16_FOR_PACKAGES>" scripts/run-host-smoke.sh src/Umbraco.Cms.16.x/Umbraco.Cms.16.x.csproj net9.0 5056 umbraco16
+UMBRACO_DB_DSN="<dsn-for-UMBRACO_17_FOR_PACKAGES>" scripts/run-host-smoke.sh src/Umbraco.Cms.17.x/Umbraco.Cms.17.x.csproj net10.0 5057 umbraco17
+UMBRACO_DB_DSN="<dsn-for-UMBRACO_18_FOR_PACKAGES>" scripts/run-host-smoke.sh src/Umbraco.Cms.18.x/Umbraco.Cms.18.x.csproj net10.0 5058 umbraco18
+```
+
+When `UMBRACO_DB_DSN` is missing, the script exits before creating local configuration and reports the recommended database for the selected host. Verify all four mappings without starting a host:
+
+```bash
+scripts/test-run-host-smoke.sh
+```
+
+The smoke script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration, starts the selected host in Development, checks liveness, media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration.
 
 ## Release Verification
 

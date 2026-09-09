@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.14
+
+- Removed the misleading Umbraco 17 database fallback from compatibility-host smoke runs.
+- Added host-specific database guidance for Umbraco 15, 16, 17, and 18 while keeping an explicit `UMBRACO_DB_DSN` mandatory for every run.
+- Added an automated smoke-script regression and CI check for the four dedicated database mappings.
+
 ## 1.0.13
 
 - Clamped normal cache-retention age to `1`-`36500` days before converting it to a runtime interval.
