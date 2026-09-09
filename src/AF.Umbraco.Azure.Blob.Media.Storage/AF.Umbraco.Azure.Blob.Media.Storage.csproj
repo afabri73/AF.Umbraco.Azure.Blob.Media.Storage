@@ -7,7 +7,7 @@
     <NoWarn>$(NoWarn);1591;1573;1574</NoWarn>
     <Title>AF Umbraco Azure Blob Media Storage</Title>
     <Authors>Adriano Fabri</Authors>
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <Copyright>©2026 Adriano Fabri</Copyright>
     <Description>Azure Blob media storage provider for Umbraco 15/16/17/18 (.NET 9/10). Built on Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp, it configures Azure Blob media and ImageSharp cache with auto-composition, provider-client startup validation, Managed Identity support, and bounded multi-instance cache retention.</Description>
     <PackageId>AF.Umbraco.Azure.Blob.Media.Storage</PackageId>
@@ -17,11 +17,11 @@
     <RepositoryUrl>https://github.com/afabri73/AF.Umbraco.Azure.Blob.Media.Storage</RepositoryUrl>
     <RepositoryType>Git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>1.0.6 - Moves the optional startup mode to AFUABMS:Startup:Mode to avoid collisions with the official Azure Blob named-filesystem JSON schema.</PackageReleaseNotes>
+    <PackageReleaseNotes>1.0.7 - Aligns required and optional configuration guidance with the generated Azure Blob schemas, including the required ImageSharp VirtualPath.</PackageReleaseNotes>
     <PackageIconUrl />
     <PackageIcon>Logo.jpg</PackageIcon>
     <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <PackageVersion>1.0.6</PackageVersion>
+    <PackageVersion>1.0.7</PackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\brand\Logo.jpg" Pack="true" PackagePath="\" Link="Logo.jpg">

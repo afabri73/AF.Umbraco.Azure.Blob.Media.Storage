@@ -10,18 +10,34 @@
 - `Umbraco:Storage:AzureBlob:Media`
 - `Umbraco:Storage:AzureBlob:ImageSharp`
 
-## Required Keys Per Section
+## Required Keys
+
+Required in both `Media` and `ImageSharp`:
 
 - `ConnectionString`
 - `ContainerName`
 
+Additionally required in `ImageSharp` by the official named-filesystem JSON schema:
+
+- `VirtualPath`
+
 If one section or one required key is missing, startup fails.
 
-## Optional Keys Per Section
+## Optional Keys
+
+Optional in both sections:
 
 - `ContainerRootPath`
+
+Optional in `Media` only:
+
 - `VirtualPath`
-- `CacheRetention` (ImageSharp section only)
+
+Optional in `ImageSharp` only:
+
+- `CacheRetention`
+
+`CacheRetention` is optional in `ImageSharp`; it is listed separately because it is not a filesystem option and is consumed only by this package.
 
 ### Notes
 
@@ -127,7 +143,8 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
         },
         "ImageSharp": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
-          "ContainerName": "umbraco17-cache"
+          "ContainerName": "umbraco17-cache",
+          "VirtualPath": "~/media"
         }
       }
     }

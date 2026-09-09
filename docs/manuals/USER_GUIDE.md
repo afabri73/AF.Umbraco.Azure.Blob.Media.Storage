@@ -19,7 +19,7 @@ Configure both:
 - `Umbraco:Storage:AzureBlob:Media`
 - `Umbraco:Storage:AzureBlob:ImageSharp`
 
-Each section requires a connection string and container name. Separate media and cache containers are recommended. If one container is shared, configure distinct roots.
+Each section requires a connection string and container name. The named `ImageSharp` filesystem also requires `VirtualPath`. Separate media and cache containers are recommended. If one container is shared, configure distinct roots.
 
 The default startup mode creates missing containers. Use `AFUABMS:Startup:Mode=ValidateOnly` when containers are pre-provisioned and the application must not create them.
 

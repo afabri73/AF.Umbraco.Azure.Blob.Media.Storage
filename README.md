@@ -71,13 +71,20 @@ Required keys in both sections:
 - `ConnectionString`
 - `ContainerName`
 
+The named `ImageSharp` filesystem additionally requires:
+
+- `VirtualPath`
+
 If a required section/key is missing, startup is blocked.
 
 ## Optional Configuration
 
-The following keys are optional in both the `Media` and `ImageSharp` sections:
+The following key is optional in both the `Media` and `ImageSharp` sections:
 
 - `ContainerRootPath`
+
+The following key is optional only in the `Media` section; it is required by the official JSON schema for the named `ImageSharp` filesystem:
+
 - `VirtualPath`
 
 The `Startup` and `ImageSharp:CacheRetention` sections are also optional. The package applies the documented defaults when these sections or individual keys are omitted.

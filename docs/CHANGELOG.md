@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.7
+
+- Clarified that `VirtualPath` is optional for `Media` but required by the official JSON schema for the named `ImageSharp` filesystem.
+- Updated the README, configuration guide, and user guide so required and optional filesystem settings match the generated host schemas.
+
 ## 1.0.6
 
 - Moved the optional startup mode to `AFUABMS:Startup:Mode` so the official Azure Blob JSON schema no longer interprets `Startup` as a named filesystem requiring connection, container, and virtual-path settings.
