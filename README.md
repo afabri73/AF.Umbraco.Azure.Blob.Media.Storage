@@ -75,16 +75,20 @@ If a required section/key is missing, startup is blocked.
 
 ## Optional Configuration
 
-Optional keys:
+The following keys are optional in both the `Media` and `ImageSharp` sections:
 
 - `ContainerRootPath`
 - `VirtualPath`
+
+The `Startup` and `ImageSharp:CacheRetention` sections are also optional. The package applies the documented defaults when these sections or individual keys are omitted.
 
 ## Startup Validation
 
 Configuration path:
 
 - `Umbraco:Storage:AzureBlob:Startup:Mode`
+
+The `Startup` section and its `Mode` key are optional. When omitted, `Mode` defaults to `CreateIfMissing`.
 
 Supported modes:
 
@@ -99,15 +103,17 @@ Configuration path:
 
 - `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`
 
-Supported keys:
+The `CacheRetention` section and every key below are optional. Omitting the entire section keeps cleanup disabled.
 
-- `Enabled` (default `false`)
-- `NumberOfDays` (default `90`)
-- `MaxBlobsPerSweep` (default `10000`, clamped to `1`-`1000000`)
-- `SweepJitterSeconds` (default `300`, clamped to `0`-`3600`)
-- `TestModeEnable` (default `false`)
-- `TestModeSweepSeconds` (default `30`)
-- `TestModeMaxAgeMinutes` (default `10`)
+| Key | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `Enabled` | No | `false` | Enables normal retention cleanup. |
+| `NumberOfDays` | No | `90` | Maximum cache age in normal mode. |
+| `MaxBlobsPerSweep` | No | `10000` | Clamped to `1`-`1000000`. |
+| `SweepJitterSeconds` | No | `300` | Clamped to `0`-`3600`. |
+| `TestModeEnable` | No | `false` | Enables the test-mode schedule and maximum age. |
+| `TestModeSweepSeconds` | No | `30` | Minimum effective value: `5`. |
+| `TestModeMaxAgeMinutes` | No | `10` | Minimum effective value: `1`. |
 
 Behavior:
 

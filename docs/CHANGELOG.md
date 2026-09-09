@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.5
+
+- Clarified which Azure Blob settings are required and which startup and retention settings are optional.
+- Added explicit default values and validation bounds for every optional startup and cache-retention key in the README and configuration guide.
+
 ## 1.0.4
 
 - Added automated `.nupkg` content, dependency-range, runtime-type, and minimal-consumer verification for .NET 9 and .NET 10.

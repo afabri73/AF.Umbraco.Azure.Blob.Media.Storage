@@ -36,6 +36,8 @@ Configuration path:
 
 - `Umbraco:Storage:AzureBlob:Startup:Mode`
 
+The `Startup` section and `Mode` key are optional. If omitted, the package uses `CreateIfMissing`.
+
 Allowed values:
 
 - `CreateIfMissing` (default): calls `CreateIfNotExistsAsync` through each named provider client.
@@ -49,15 +51,17 @@ Configuration path:
 
 - `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`
 
-Available keys:
+The section and all its keys are optional. When the section is omitted, normal retention cleanup remains disabled.
 
-- `Enabled` (bool, default `false`)
-- `NumberOfDays` (int, default `90`)
-- `MaxBlobsPerSweep` (int, default `10000`, clamped to `1`-`1000000`)
-- `SweepJitterSeconds` (int, default `300`, clamped to `0`-`3600`)
-- `TestModeEnable` (bool, default `false`)
-- `TestModeSweepSeconds` (int, default `30`)
-- `TestModeMaxAgeMinutes` (int, default `10`)
+| Key | Required | Default | Validation |
+| --- | --- | --- | --- |
+| `Enabled` | No | `false` | Boolean. |
+| `NumberOfDays` | No | `90` | Minimum effective value: `1`. |
+| `MaxBlobsPerSweep` | No | `10000` | Clamped to `1`-`1000000`. |
+| `SweepJitterSeconds` | No | `300` | Clamped to `0`-`3600`. |
+| `TestModeEnable` | No | `false` | Boolean. |
+| `TestModeSweepSeconds` | No | `30` | Minimum effective value: `5`. |
+| `TestModeMaxAgeMinutes` | No | `10` | Minimum effective value: `1`. |
 
 The cleanup service enumerates only the effective ImageSharp cache prefix. It does not scan alternate or fallback roots.
 
