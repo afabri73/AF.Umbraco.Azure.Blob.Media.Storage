@@ -1,12 +1,12 @@
-﻿using AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
+using System;
+using AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
+using AF.Umbraco.Azure.Blob.Media.Storage.Configuration;
 using AF.Umbraco.Azure.Blob.Media.Storage.Middlewares;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using SixLabors.ImageSharp.Web.Caching;
-using System;
-using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
+using Umbraco.StorageProviders.AzureBlob.IO;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
 {
@@ -16,6 +16,8 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
     [ComposeAfter(typeof(global::Umbraco.Cms.Imaging.ImageSharp.ImageSharpComposer))]
     public class AzureBlobComposer : IComposer
     {
+        private const string ImageSharpFileSystemName = "ImageSharp";
+
         /// <summary>
         /// Registers package runtime services:
         /// Azure Blob media filesystem, ImageSharp cache, upload-validation middleware,
@@ -25,8 +27,12 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
         public void Compose(IUmbracoBuilder builder)
         {
             builder.AddAzureBlobMediaFileSystem();
-            builder.AddAzureBlobFileSystem("ImageSharp");
-            builder.AddAzureBlobImageSharpCache("ImageSharp", "cache");
+            builder.AddAzureBlobFileSystem(ImageSharpFileSystemName);
+            builder.Services.PostConfigure<AzureBlobFileSystemOptions>(ImageSharpFileSystemName, options =>
+            {
+                options.ContainerRootPath = AzureBlobCachePath.Resolve(options.ContainerRootPath);
+            });
+            builder.AddAzureBlobImageSharpCache(ImageSharpFileSystemName);
 
             if (Environment.GetEnvironmentVariable("AF_SMOKE_TESTS") == "1")
             {

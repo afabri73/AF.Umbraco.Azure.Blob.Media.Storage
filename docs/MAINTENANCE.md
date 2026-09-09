@@ -25,6 +25,8 @@ Core package dependencies:
 
 When upgrading, verify compatibility across all supported Umbraco majors (15/16/17/18).
 
+Run dependency-audit output for the package and all compatibility hosts. Vulnerabilities inherited from a supported Umbraco line must be documented and reviewed before release.
+
 ## Operational Regression Checklist
 
 1. Startup checks required config for both `Media` and `ImageSharp`.
@@ -32,7 +34,10 @@ When upgrading, verify compatibility across all supported Umbraco majors (15/16/
 3. Container ensure logic creates missing containers during startup checks.
 4. Cache-retention cleanup respects `ImageSharp:CacheRetention` settings.
 5. ImageSharp cache writes under expected container/path layout.
-6. Smoke endpoints are available only when `AF_SMOKE_TESTS=1`.
+6. Retention enumerates only the effective ImageSharp cache prefix.
+7. Smoke endpoints are available only when `AF_SMOKE_TESTS=1` in Development.
+8. Smoke uploads are removed after validation.
+9. Unit tests pass on .NET 9 and .NET 10.
 
 ## Documentation Alignment Checklist
 
@@ -44,6 +49,9 @@ When behavior changes, update in same change set:
 - `docs/CONFIGURATION.md`
 - `docs/DEVELOPMENT.md`
 - `docs/PROJECT_STRUCTURE.md`
+- `docs/TESTING.md`
+- `docs/SECURITY.md`
+- `docs/manuals/*`
 - `docs/CHANGELOG.md`
 - `umbraco-marketplace.json` (if relevant)
 
@@ -65,3 +73,5 @@ Maintain consistent severity:
 Building multiple host samples in parallel can temporarily lock shared schema files.
 
 If this occurs, build hosts sequentially.
+
+The CI workflow uses `--maxcpucount:1` for the solution build to avoid this lock.

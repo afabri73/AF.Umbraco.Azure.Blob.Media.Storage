@@ -1,0 +1,58 @@
+# User Guide
+
+## Audience
+
+This guide is for Umbraco developers and operators who install and configure the package. The package does not add a separate backoffice user interface.
+
+## Install
+
+```bash
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage
+```
+
+No additional package call is required in `Program.cs`; Umbraco discovers the package composer automatically.
+
+## Configure Storage
+
+Configure both:
+
+- `Umbraco:Storage:AzureBlob:Media`
+- `Umbraco:Storage:AzureBlob:ImageSharp`
+
+Each section requires a connection string and container name. Separate media and cache containers are recommended. If one container is shared, configure distinct roots.
+
+See [Configuration](../CONFIGURATION.md) for complete examples.
+
+## Verify the Installation
+
+1. Start Umbraco and confirm that no `[AFUABMS]` startup error is logged.
+2. Upload an image in the Media section.
+3. Open the original image.
+4. Request a resized or cropped version.
+5. Confirm that the original exists in the media container and the transformed result exists under the ImageSharp cache root.
+
+## Enable Retention
+
+Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again.
+
+## Common Problems
+
+### Startup is blocked
+
+Check the required sections, connection strings, container names, network access, and Azure permissions.
+
+### Original images work but crops do not
+
+Check ImageSharp configuration, the cache container, the effective cache root, and HMAC configuration for the installed Umbraco version.
+
+### Smoke endpoints return 404
+
+They are available only when the host runs in Development with `AF_SMOKE_TESTS=1`.
+
+### Media is missing after changing configuration
+
+Confirm that the configured container and `ContainerRootPath` still point to the existing blobs. Changing a root does not move existing objects.
+
+## Support
+
+Open a repository issue for reproducible defects without including credentials, connection strings, HMAC keys, database passwords, or private storage URLs.

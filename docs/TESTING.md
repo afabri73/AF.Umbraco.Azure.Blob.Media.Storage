@@ -1,0 +1,61 @@
+# Testing
+
+## Test Layers
+
+The repository uses three complementary verification layers:
+
+1. Unit tests protect deterministic package behavior on .NET 9 and .NET 10.
+2. Compatibility-host builds verify that the package compiles with Umbraco 15, 16, 17, and 18.
+3. Storage-backed smoke checks verify startup and basic media I/O against Azurite or Azure Blob Storage.
+
+## Automated Tests
+
+```bash
+dotnet restore src/AF.Umbraco.Azure.Blob.Media.Storage.sln
+dotnet build src/AF.Umbraco.Azure.Blob.Media.Storage.sln -c Release --no-restore --maxcpucount:1 /p:GeneratePackageOnBuild=false
+dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj -c Release --no-build --no-restore
+```
+
+The current regression suite verifies:
+
+- composer ordering after Umbraco ImageSharp composition;
+- normalization and isolation of the effective ImageSharp cache root;
+- Development-only exposure of diagnostic routes.
+
+## Formatting
+
+```bash
+dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --no-restore
+```
+
+## Storage-Backed Smoke Checks
+
+Provide credentials through environment variables and run:
+
+```bash
+scripts/run-host-smoke.sh src/Umbraco.Cms.17.x/Umbraco.Cms.17.x.csproj net10.0 5057 umbraco17
+```
+
+Required environment variables:
+
+- `AZURE_BLOB_CONNECTION_STRING`
+- `UMBRACO_DB_DSN`
+- `UMBRACO_UNATTENDED_PASSWORD`
+
+Umbraco 18 also requires `UMBRACO_HMAC_SECRET_KEY`.
+
+Optional environment variable:
+
+- `UMBRACO_DB_PROVIDER`
+
+The script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration, starts the selected host in Development, checks the liveness and storage routes, stops the host, and then restores any pre-existing local configuration.
+
+## Release Verification
+
+Before publishing:
+
+- run unit tests on both target frameworks;
+- build all compatibility hosts sequentially;
+- run at least one real or Azurite-backed media upload and ImageSharp transformation;
+- run `dotnet list package --vulnerable --include-transitive`;
+- pack into a clean output directory and inspect the generated `.nuspec`, README, XML documentation, and assemblies.

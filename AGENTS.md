@@ -12,13 +12,20 @@ This requirement includes:
 - README files and Markdown documentation under `docs/`;
 - technical and user manuals;
 - changelog entries and release notes;
-- NuGet, package, and marketplace descriptive metadata.
+- NuGet, package, and marketplace descriptive metadata;
+- commit subjects and commit bodies, including Conventional Commit descriptions.
 
 When global quality or documentation directives require Italian, this project-specific policy overrides only that language requirement. All other global quality, testing, documentation, versioning, and commit requirements remain applicable.
 
 Localization resources and translated user-facing content are outside this policy and may use their intended target language.
 
 Before completing a change, verify that no new non-English comments or documentation have been introduced.
+
+## Commit language and format
+
+All commit subjects and bodies must be written exclusively in English. This repository-specific rule overrides any global instruction that requires an Italian commit description.
+
+Commits must use Conventional Commits with an English type and, when the technical scope is identifiable, a short lowercase scope. Release commits must include the suffix `(release X.Y.Z)` using the same complete version declared by the changelog and package manifests.
 
 ## Release versioning policy
 

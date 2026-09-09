@@ -5,7 +5,7 @@
 - `README.md`
   Main package overview and quick-start details.
 - `docs/`
-  Technical documentation set.
+  Documentation index, technical references, test/security guidance, and manuals.
 - `scripts/`
   Utility scripts (including host smoke runner).
 - `src/`
@@ -25,6 +25,8 @@ Primary runtime folders:
   - package auto-composition entry point
 - `Bootstrap/`
   - startup hosted service for fail-fast checks
+- `Configuration/`
+  - shared normalization for the effective ImageSharp cache root
 - `Middlewares/`
   - optional smoke test middleware
 - `Resources/`
@@ -34,6 +36,12 @@ Additional notes:
 
 - `bin/` and `obj/` are build artifacts.
 - some empty folders may remain from previous refactors; they are not part of active runtime behavior.
+
+## Automated Tests
+
+- `src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/`
+
+The test project targets .NET 9 and .NET 10 and verifies cache-prefix isolation, composer ordering, and smoke-endpoint environment boundaries.
 
 ## Host Sample Projects
 

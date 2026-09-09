@@ -14,13 +14,13 @@ await app.BootUmbracoAsync();
 app.UseUmbraco()
   .WithMiddleware(u =>
   {
-    u.UseBackOffice();
-    u.UseWebsite();
+      u.UseBackOffice();
+      u.UseWebsite();
   })
   .WithEndpoints(u =>
   {
-    u.UseBackOfficeEndpoints();
-    u.UseWebsiteEndpoints();
+      u.UseBackOfficeEndpoints();
+      u.UseWebsiteEndpoints();
   });
 
 

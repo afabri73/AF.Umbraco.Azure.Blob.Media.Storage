@@ -22,11 +22,12 @@ This package configures Umbraco to use Azure Blob for:
 - `Umbraco.StorageProviders.AzureBlob`
 - `Umbraco.StorageProviders.AzureBlob.ImageSharp`
 
-## Test hosts and smoke CI
+## Compatibility Hosts and Local Smoke Checks
 
 - Local compatibility hosts are included under `src/Umbraco.Cms.15.x`, `src/Umbraco.Cms.16.x`, `src/Umbraco.Cms.17.x`, and `src/Umbraco.Cms.18.x`.
 - Each host supports local overrides through `appsettings.Local.json`.
 - VS Code Run and Debug configurations and their build tasks are available for every compatibility host.
+- Automated unit tests target both .NET 9 and .NET 10.
 
 | Host | HTTP | HTTPS |
 |---|---|---|
@@ -41,6 +42,21 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 
 ```bash
 dotnet add package AF.Umbraco.Azure.Blob.Media.Storage
+```
+
+## Build and Test
+
+```bash
+dotnet restore src/AF.Umbraco.Azure.Blob.Media.Storage.sln
+dotnet build src/AF.Umbraco.Azure.Blob.Media.Storage.sln -c Release --no-restore --maxcpucount:1 /p:GeneratePackageOnBuild=false
+dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj -c Release --no-build --no-restore
+dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --no-restore
+```
+
+Generate a local NuGet package only when release metadata is ready:
+
+```bash
+dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build
 ```
 
 ## Required Configuration
@@ -97,6 +113,8 @@ Shared-container setup is supported, but use explicit root isolation:
 
 Without explicit isolation, media and cache paths can overlap.
 
+The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omitted or blank, the package uses `cache`. The retention service uses the same resolved prefix and never scans fallback prefixes outside that root.
+
 ## Configuration Example
 
 ```json
@@ -131,9 +149,10 @@ Without explicit isolation, media and cache paths can overlap.
 
 ## Smoke Endpoints (Opt-In)
 
-Enable:
+Smoke endpoints require both the Development environment and the explicit feature flag:
 
 ```bash
+ASPNETCORE_ENVIRONMENT=Development
 AF_SMOKE_TESTS=1
 ```
 
@@ -143,12 +162,27 @@ Endpoints:
 - `GET /smoke/debug-test`
 - `POST /smoke/media-upload`
 
+The upload check removes its temporary blob after validation. Never enable diagnostic routes in staging or production.
+
+## Security
+
+- Keep connection strings, HMAC keys, database credentials, and unattended-install passwords in environment variables, user secrets, or git-ignored `appsettings.Local.json` files.
+- Grant only the Azure Storage permissions required by startup validation, container creation, media operations, and optional retention cleanup.
+- Keep `AF_SMOKE_TESTS` disabled outside local or isolated CI environments.
+- Review dependency advisories before publishing each release.
+
 ## Documentation
 
-- `docs/API_REFERENCE.md`
-- `docs/ARCHITECTURE.md`
-- `docs/CHANGELOG.md`
-- `docs/CONFIGURATION.md`
-- `docs/DEVELOPMENT.md`
-- `docs/MAINTENANCE.md`
-- `docs/PROJECT_STRUCTURE.md`
+- [Documentation index](docs/README.md)
+- [API reference](docs/API_REFERENCE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Configuration](docs/CONFIGURATION.md)
+- [Development](docs/DEVELOPMENT.md)
+- [Maintenance](docs/MAINTENANCE.md)
+- [Project structure](docs/PROJECT_STRUCTURE.md)
+- [Testing](docs/TESTING.md)
+- [Security](docs/SECURITY.md)
+- [Dependency audit](docs/DEPENDENCY_AUDIT.md)
+- [Technical manual](docs/manuals/TECHNICAL_MANUAL.md)
+- [User guide](docs/manuals/USER_GUIDE.md)

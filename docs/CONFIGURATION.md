@@ -26,7 +26,8 @@ If one section or one required key is missing, startup fails.
 
 ### Notes
 
-- `ContainerRootPath` isolates blob prefixes inside a container.
+- `Media.ContainerRootPath` isolates media blobs inside a container.
+- `ImageSharp.ContainerRootPath` is the complete ImageSharp cache prefix. Empty values default to `cache`.
 - `VirtualPath` controls URL path mapping used by the filesystem.
 
 ## ImageSharp Cache Retention
@@ -42,6 +43,8 @@ Available keys:
 - `TestModeEnable` (bool, default `false`)
 - `TestModeSweepSeconds` (int, default `30`)
 - `TestModeMaxAgeMinutes` (int, default `10`)
+
+The cleanup service enumerates only the effective ImageSharp cache prefix. It does not scan alternate or fallback roots.
 
 Behavior:
 
@@ -77,6 +80,8 @@ Use explicit isolation:
 - `ImageSharp.ContainerRootPath = cache`
 
 Without explicit isolation, media/cache overlap may occur.
+
+For multi-tenant containers, use a tenant-specific complete cache root such as `site-a/cache`. The same resolved value is used for ImageSharp writes and retention cleanup.
 
 ## Full Examples
 

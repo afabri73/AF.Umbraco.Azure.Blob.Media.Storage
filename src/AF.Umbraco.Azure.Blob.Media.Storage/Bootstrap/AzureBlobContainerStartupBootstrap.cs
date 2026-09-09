@@ -1,11 +1,11 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Azure;
 using Azure.Storage.Blobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
 
@@ -14,6 +14,8 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
 /// Application startup is blocked when required settings are missing, storage is unreachable,
 /// or required containers cannot be ensured.
 /// </summary>
+/// <param name="configuration">The application configuration containing the named Azure Blob sections.</param>
+/// <param name="logger">The structured logger for startup diagnostics.</param>
 internal sealed class AzureBlobStartupConnectivityHostedService(
     IConfiguration configuration,
     ILogger<AzureBlobStartupConnectivityHostedService> logger) : IHostedService
@@ -23,6 +25,11 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
     /// <summary>
     /// Validates configured Azure Blob sections, tests account connectivity, and ensures media/cache containers.
     /// </summary>
+    /// <param name="cancellationToken">The token that cancels startup validation.</param>
+    /// <returns>A task that completes after both storage sections and containers have been validated.</returns>
+    /// <exception cref="InvalidOperationException">A required section or setting is missing, or a container cannot be configured.</exception>
+    /// <exception cref="RequestFailedException">Azure Storage rejects a connectivity or container request.</exception>
+    /// <exception cref="FormatException">A configured connection string is malformed.</exception>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         AzureBlobSectionConfiguration mediaConfiguration = GetRequiredSectionConfiguration("Media");
@@ -45,6 +52,8 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
     /// <summary>
     /// No-op stop method required by <see cref="IHostedService"/>.
     /// </summary>
+    /// <param name="cancellationToken">The token supplied by the host during shutdown.</param>
+    /// <returns>A completed task.</returns>
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private AzureBlobSectionConfiguration GetRequiredSectionConfiguration(string sectionName)
@@ -57,7 +66,7 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
             throw new InvalidOperationException(message);
         }
 
-        string connectionString = section["ConnectionString"];
+        string? connectionString = section["ConnectionString"];
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             string message = $"{LogPrefix} Missing required setting 'Umbraco:Storage:AzureBlob:{sectionName}:ConnectionString'. Application startup is blocked.";
@@ -65,7 +74,7 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
             throw new InvalidOperationException(message);
         }
 
-        string containerName = section["ContainerName"];
+        string? containerName = section["ContainerName"];
         if (string.IsNullOrWhiteSpace(containerName))
         {
             string message = $"{LogPrefix} Missing required setting 'Umbraco:Storage:AzureBlob:{sectionName}:ContainerName'. Application startup is blocked.";
@@ -91,7 +100,7 @@ internal sealed class AzureBlobStartupConnectivityHostedService(
                 LogPrefix,
                 sectionConfiguration.SectionName);
         }
-        catch (RequestFailedException ex)
+        catch (Exception ex) when (ex is RequestFailedException or FormatException or ArgumentException)
         {
             logger.LogCritical(
                 ex,

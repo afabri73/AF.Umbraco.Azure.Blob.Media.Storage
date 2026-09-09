@@ -12,6 +12,13 @@
 dotnet build src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj
 ```
 
+## Verify Formatting and Tests
+
+```bash
+dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --no-restore
+dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj -c Release
+```
+
 ## Build Host Samples
 
 ```bash
@@ -53,8 +60,11 @@ For Umbraco 18, set `Umbraco:CMS:Imaging:HMACSecretKey` in the git-ignored `apps
 Enable smoke middleware:
 
 ```bash
+ASPNETCORE_ENVIRONMENT=Development
 AF_SMOKE_TESTS=1
 ```
+
+Smoke routes intentionally fall through to the remaining pipeline outside Development. The media-upload check removes its temporary blob after validation.
 
 Routes:
 
@@ -79,6 +89,10 @@ Environment overrides:
 - `AZURE_BLOB_CONNECTION_STRING`
 - `UMBRACO_DB_DSN`
 - `UMBRACO_DB_PROVIDER`
+- `UMBRACO_UNATTENDED_PASSWORD`
+- `UMBRACO_HMAC_SECRET_KEY` for the Umbraco 18 host
+
+The script requires `curl`, `dotnet`, and `jq` and restores any pre-existing `appsettings.Local.json` when it exits.
 
 ## Debugging Startup Failures
 
@@ -89,10 +103,11 @@ Typical fail-fast causes:
 - missing `Media` or `ImageSharp` section
 - missing `ConnectionString` or `ContainerName`
 - invalid storage credentials/endpoint
-- invalid storage credentials/endpoint preventing container checks
+- insufficient permissions for account connectivity or container creation
 
 ## Coding Notes
 
-- keep package logic based on official Umbraco Azure Blob providers
-- avoid introducing alternate storage backends in this package
-- keep docs aligned with real compiled surface on every change
+- Keep package logic based on official Umbraco Azure Blob providers.
+- Avoid introducing alternate storage backends in this package.
+- Keep code comments, XML documentation, commit messages, and project documentation in English.
+- Keep documentation aligned with the compiled surface on every change.

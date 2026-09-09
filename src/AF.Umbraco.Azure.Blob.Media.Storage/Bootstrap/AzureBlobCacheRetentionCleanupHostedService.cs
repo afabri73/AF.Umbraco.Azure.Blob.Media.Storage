@@ -1,26 +1,32 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AF.Umbraco.Azure.Blob.Media.Storage.Configuration;
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
+using Microsoft.Extensions.Options;
+using Umbraco.StorageProviders.AzureBlob.IO;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
 
 /// <summary>
 /// Periodically removes expired ImageSharp cache blobs based on configurable retention settings.
 /// </summary>
+/// <param name="configuration">The application configuration containing cache-retention settings.</param>
+/// <param name="azureBlobOptions">The named Azure Blob options used by the ImageSharp filesystem.</param>
+/// <param name="logger">The structured logger for cleanup diagnostics.</param>
 internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     IConfiguration configuration,
+    IOptionsMonitor<AzureBlobFileSystemOptions> azureBlobOptions,
     ILogger<AzureBlobCacheRetentionCleanupHostedService> logger) : BackgroundService
 {
     private const string LogPrefix = "[AFUABMS]";
     private const string ImageSharpSectionPath = "Umbraco:Storage:AzureBlob:ImageSharp";
-    private const string CacheFolderName = "cache";
+    private const string ImageSharpFileSystemName = "ImageSharp";
     private static readonly TimeSpan DefaultDisabledPoll = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan RetryOnError = TimeSpan.FromMinutes(1);
 
@@ -31,6 +37,8 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     /// Runs the background cleanup loop until application shutdown.
     /// </summary>
     /// <param name="stoppingToken">Cancellation token.</param>
+    /// <returns>A task that completes when the host is stopping.</returns>
+    /// <exception cref="OperationCanceledException">The host requests cancellation while the service is waiting or sweeping.</exception>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -64,9 +72,9 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         IConfigurationSection imageSharpSection = configuration.GetSection(ImageSharpSectionPath);
         IConfigurationSection retentionSection = imageSharpSection.GetSection("CacheRetention");
 
-        string connectionString = imageSharpSection["ConnectionString"] ?? string.Empty;
-        string containerName = imageSharpSection["ContainerName"] ?? string.Empty;
-        string containerRootPath = imageSharpSection["ContainerRootPath"] ?? string.Empty;
+        AzureBlobFileSystemOptions storageOptions = azureBlobOptions.Get(ImageSharpFileSystemName);
+        string containerName = storageOptions.ContainerName ?? string.Empty;
+        string containerRootPath = AzureBlobCachePath.Resolve(storageOptions.ContainerRootPath);
 
         bool testModeEnable = retentionSection.GetValue<bool?>("TestModeEnable") ?? false;
         if (testModeEnable)
@@ -76,7 +84,6 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
 
             return new CacheRetentionRuntimeSettings(
                 Enabled: true,
-                ConnectionString: connectionString,
                 ContainerName: containerName,
                 ContainerRootPath: containerRootPath,
                 MaxAge: TimeSpan.FromMinutes(Math.Max(1, testModeMaxAgeMinutes)),
@@ -88,7 +95,6 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
 
         return new CacheRetentionRuntimeSettings(
             Enabled: enabled,
-            ConnectionString: connectionString,
             ContainerName: containerName,
             ContainerRootPath: containerRootPath,
             MaxAge: TimeSpan.FromDays(Math.Max(1, numberOfDays)),
@@ -110,7 +116,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(settings.ConnectionString) || string.IsNullOrWhiteSpace(settings.ContainerName))
+            if (string.IsNullOrWhiteSpace(settings.ContainerName))
             {
                 logger.LogWarning(
                     "{LogPrefix} Cache retention cleanup skipped because ImageSharp storage settings are incomplete.",
@@ -119,29 +125,28 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 return;
             }
 
-            BlobContainerClient containerClient = new(settings.ConnectionString, settings.ContainerName);
+            BlobContainerClient containerClient = azureBlobOptions
+                .Get(ImageSharpFileSystemName)
+                .CreateBlobContainerClient();
             DateTimeOffset cutoff = DateTimeOffset.UtcNow.Subtract(settings.MaxAge);
-            IReadOnlyCollection<string> prefixes = BuildPrefixes(settings.ContainerRootPath);
+            string cachePrefix = AzureBlobCachePath.ToListingPrefix(settings.ContainerRootPath);
 
             int deletedCount = 0;
-            foreach (string prefix in prefixes)
+            await foreach (BlobItem blob in containerClient.GetBlobsAsync(prefix: cachePrefix, cancellationToken: cancellationToken))
             {
-                await foreach (BlobItem blob in containerClient.GetBlobsAsync(prefix: prefix, cancellationToken: cancellationToken))
+                DateTimeOffset? lastModified = blob.Properties.LastModified;
+                if (!lastModified.HasValue || lastModified.Value >= cutoff)
                 {
-                    DateTimeOffset? lastModified = blob.Properties.LastModified;
-                    if (!lastModified.HasValue || lastModified.Value >= cutoff)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    Response<bool> result = await containerClient
-                        .DeleteBlobIfExistsAsync(blob.Name, DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken)
-                        .ConfigureAwait(false);
+                Response<bool> result = await containerClient
+                    .DeleteBlobIfExistsAsync(blob.Name, DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
 
-                    if (result.Value)
-                    {
-                        deletedCount++;
-                    }
+                if (result.Value)
+                {
+                    deletedCount++;
                 }
             }
 
@@ -173,35 +178,8 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         }
     }
 
-    private static IReadOnlyCollection<string> BuildPrefixes(string containerRootPath)
-    {
-        string normalizedRoot = NormalizePath(containerRootPath);
-        var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            $"{CacheFolderName}/"
-        };
-
-        if (!string.IsNullOrWhiteSpace(normalizedRoot))
-        {
-            prefixes.Add($"{normalizedRoot}/{CacheFolderName}/");
-
-            if (normalizedRoot.Equals(CacheFolderName, StringComparison.OrdinalIgnoreCase))
-            {
-                prefixes.Add($"{CacheFolderName}/{CacheFolderName}/");
-            }
-        }
-
-        return [.. prefixes];
-    }
-
-    private static string NormalizePath(string value) =>
-        string.IsNullOrWhiteSpace(value)
-            ? string.Empty
-            : value.Trim().Trim('/').Replace("\\", "/", StringComparison.Ordinal);
-
     private sealed record CacheRetentionRuntimeSettings(
         bool Enabled,
-        string ConnectionString,
         string ContainerName,
         string ContainerRootPath,
         TimeSpan MaxAge,

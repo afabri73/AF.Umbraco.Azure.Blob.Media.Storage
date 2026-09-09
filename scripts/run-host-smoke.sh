@@ -21,6 +21,16 @@ db_dsn="${UMBRACO_DB_DSN:-$default_db_dsn}"
 db_provider="${UMBRACO_DB_PROVIDER:-Microsoft.Data.SqlClient}"
 default_unattended_password="YOUR-UNATTENDED-PASSWORD"
 unattended_password="${UMBRACO_UNATTENDED_PASSWORD:-$default_unattended_password}"
+hmac_secret_key="${UMBRACO_HMAC_SECRET_KEY:-}"
+local_settings_backup=""
+local_settings_existed=false
+
+for required_command in curl dotnet jq; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    echo "Required command '$required_command' is not available." >&2
+    exit 1
+  fi
+done
 
 if [[ "$connection_string" == *"YOUR-AZURITE-ACCOUNT-KEY"* ]]; then
   echo "Set AZURE_BLOB_CONNECTION_STRING with a valid Azure Blob or Azurite key before running smoke tests." >&2
@@ -37,6 +47,17 @@ if [[ "$unattended_password" == "YOUR-UNATTENDED-PASSWORD" ]]; then
   exit 1
 fi
 
+if [[ "$project_path" == *"/Umbraco.Cms.18.x/"* && -z "$hmac_secret_key" ]]; then
+  echo "Set UMBRACO_HMAC_SECRET_KEY before running the Umbraco 18 smoke host." >&2
+  exit 1
+fi
+
+if [[ -f "$local_settings" ]]; then
+  local_settings_backup="$(mktemp)"
+  cp "$local_settings" "$local_settings_backup"
+  local_settings_existed=true
+fi
+
 cleanup() {
   if [[ -f "$pid_file" ]]; then
     pid="$(cat "$pid_file")"
@@ -46,41 +67,57 @@ cleanup() {
     fi
     rm -f "$pid_file"
   fi
+
+  if [[ "$local_settings_existed" == true ]]; then
+    cp "$local_settings_backup" "$local_settings"
+    rm -f "$local_settings_backup"
+  else
+    rm -f "$local_settings"
+  fi
 }
 
 trap cleanup EXIT
 
-cat > "$local_settings" <<JSON
-{
-  "ConnectionStrings": {
-    "umbracoDbDSN": "${db_dsn}",
-    "ProviderName": "${db_provider}"
-  },
-  "Umbraco": {
-    "CMS": {
-      "Unattended": {
-        "InstallUnattended": true,
-        "UpgradeUnattended": true,
-        "UnattendedUserName": "smoke-admin",
-        "UnattendedUserEmail": "smoke@example.local",
-        "UnattendedUserPassword": "${unattended_password}"
-      }
+jq -n \
+  --arg dbDsn "$db_dsn" \
+  --arg dbProvider "$db_provider" \
+  --arg unattendedPassword "$unattended_password" \
+  --arg hmacSecretKey "$hmac_secret_key" \
+  --arg connectionString "$connection_string" \
+  --arg mediaContainer "${container_base}-media" \
+  --arg cacheContainer "${container_base}-cache" \
+  '{
+    ConnectionStrings: {
+      umbracoDbDSN: $dbDsn,
+      ProviderName: $dbProvider
     },
-    "Storage": {
-      "AzureBlob": {
-        "Media": {
-          "ConnectionString": "${connection_string}",
-          "ContainerName": "${container_base}-media"
+    Umbraco: {
+      CMS: {
+        Imaging: {
+          HMACSecretKey: $hmacSecretKey
         },
-        "ImageSharp": {
-          "ConnectionString": "${connection_string}",
-          "ContainerName": "${container_base}-cache"
+        Unattended: {
+          InstallUnattended: true,
+          UpgradeUnattended: true,
+          UnattendedUserName: "smoke-admin",
+          UnattendedUserEmail: "smoke@example.local",
+          UnattendedUserPassword: $unattendedPassword
+        }
+      },
+      Storage: {
+        AzureBlob: {
+          Media: {
+            ConnectionString: $connectionString,
+            ContainerName: $mediaContainer
+          },
+          ImageSharp: {
+            ConnectionString: $connectionString,
+            ContainerName: $cacheContainer
+          }
         }
       }
     }
-  }
-}
-JSON
+  }' > "$local_settings"
 
 AF_SMOKE_TESTS=1 \
 ASPNETCORE_ENVIRONMENT=Development \

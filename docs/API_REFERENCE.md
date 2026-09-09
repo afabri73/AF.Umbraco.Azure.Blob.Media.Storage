@@ -10,7 +10,8 @@ Main registrations:
 
 - `AddAzureBlobMediaFileSystem()`
 - `AddAzureBlobFileSystem("ImageSharp")`
-- `AddAzureBlobImageSharpCache("ImageSharp", "cache")`
+- named ImageSharp filesystem options normalized to the configured `ContainerRootPath`, with `cache` as the default
+- `AddAzureBlobImageSharpCache("ImageSharp")`
 - `AzureBlobStartupConnectivityHostedService`
 - `AzureBlobCacheRetentionCleanupHostedService`
 - optional `AzureBlobSmokeTestsMiddleware` when `AF_SMOKE_TESTS=1`
@@ -48,13 +49,14 @@ Responsibilities:
 - reads `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`
 - applies normal mode retention (`Enabled`, `NumberOfDays`)
 - applies test mode retention (`TestModeEnable`, `TestModeSweepSeconds`, `TestModeMaxAgeMinutes`)
-- deletes expired cache blobs under cache prefixes in the configured ImageSharp container
+- deletes expired cache blobs only under the effective ImageSharp `ContainerRootPath`
+- creates the client from the named provider options so configured client factories and retry policies are preserved
 
 Log prefix: `[AFUABMS]`
 
 ### `AF.Umbraco.Azure.Blob.Media.Storage.Middlewares.AzureBlobSmokeTestsMiddleware`
 
-Registered only when `AF_SMOKE_TESTS=1`.
+Registered only when `AF_SMOKE_TESTS=1` and serves routes only in the Development environment.
 
 Endpoints:
 
@@ -63,16 +65,13 @@ Endpoints:
 - `GET /smoke/debug-test`
   - verifies filesystem reachability (`FileExists` on generated path)
 - `POST /smoke/media-upload`
-  - writes, checks, and reads back a text file in media storage
+  - writes, checks, reads, and removes a temporary text file in media storage
 
-## Resources
+Non-smoke paths and every request outside Development continue through the remaining middleware pipeline.
 
-Localization resources used by package messages:
+## Error Behavior
 
-- `Resources/AzureBlobFileSystem.resx`
-- `Resources/AzureBlobFileSystem.en-US.resx`
-- `Resources/AzureBlobFileSystem.it-IT.resx`
-- `Resources/AzureBlobFileSystem.de-DE.resx`
-- `Resources/AzureBlobFileSystem.fr-FR.resx`
-- `Resources/AzureBlobFileSystem.es-ES.resx`
-- `Resources/AzureBlobFileSystem.da-DK.resx`
+- missing required configuration produces `InvalidOperationException` and blocks startup
+- malformed connection strings produce `FormatException` and block startup
+- Azure service or authorization failures propagate as `RequestFailedException`
+- retention failures are logged as warnings and retried without terminating the host
