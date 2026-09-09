@@ -79,7 +79,7 @@ Routes:
 - `POST /smoke/media-upload`
 - `POST /smoke/image-transform`
 
-The image route accepts only a loopback request host. It exercises `width`, `height`, `mode=crop`, and `v` ImageSharp queries, verifies a missing media URL returns `404`, and deletes its temporary original image.
+The image route accepts only a loopback request host. It generates `width`, `height`, `mode=crop`, and `v` ImageSharp queries through Umbraco's registered `IImageUrlGenerator`, preserving HMAC authorization when configured. It also verifies that a missing media URL returns `404` and deletes its temporary original image.
 
 ## Smoke Script
 
@@ -135,7 +135,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current validated release version is `1.0.14`. Use the exact generated package version when running the verifier.
+The current validated release version is `1.0.15`. Use the exact generated package version when running the verifier.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

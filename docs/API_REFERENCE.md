@@ -80,7 +80,8 @@ Endpoints:
 - `POST /smoke/media-upload`
   - writes, overwrites, checks, reads, and removes a temporary text file in media storage
 - `POST /smoke/image-transform`
-  - uploads a temporary PNG and performs loopback ImageSharp requests for `width`, `height`, `mode=crop`, and `v`
+  - uploads a temporary PNG and generates `width`, `height`, `mode=crop`, and `v` requests through Umbraco's registered `IImageUrlGenerator`, preserving HMAC authorization when configured
+  - performs the generated ImageSharp requests through the loopback host
   - requires a loopback request host, verifies missing media returns `404`, and removes the original PNG
 
 Non-smoke paths and every request outside Development continue through the remaining middleware pipeline.

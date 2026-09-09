@@ -92,7 +92,7 @@ When `AF_SMOKE_TESTS=1` and the host environment is Development, middleware expo
 
 These routes are disabled by default.
 
-The media route deletes its temporary test blob after overwrite/read-back checks. The image route deletes its temporary original after loopback transformation and missing-media checks; generated cache entries follow normal retention. Requests outside Development are delegated to the remaining pipeline even if the feature flag is set.
+The media route deletes its temporary test blob after overwrite/read-back checks. The image route uses Umbraco's registered `IImageUrlGenerator` so configured HMAC authorization is preserved, then deletes its temporary original after loopback transformation and missing-media checks; generated cache entries follow normal retention. Requests outside Development are delegated to the remaining pipeline even if the feature flag is set.
 
 ## Test Boundaries
 

@@ -7,7 +7,7 @@ This guide is for Umbraco developers and operators who install and configure the
 ## Install
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.14
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.15
 ```
 
 No additional package call is required in `Program.cs`; Umbraco discovers the package composer automatically.
@@ -53,7 +53,7 @@ Check ImageSharp configuration, the cache container, the effective cache root, a
 
 They are available only when the host runs in Development with `AF_SMOKE_TESTS=1`.
 
-The image transformation smoke endpoint also requires the request host to be loopback (`localhost`, `127.0.0.1`, or `::1`).
+The image transformation smoke endpoint also requires the request host to be loopback (`localhost`, `127.0.0.1`, or `::1`). Transformation URLs are generated through Umbraco so an imaging HMAC key, when configured, is applied to every resize request.
 
 ### Media is missing after changing configuration
 

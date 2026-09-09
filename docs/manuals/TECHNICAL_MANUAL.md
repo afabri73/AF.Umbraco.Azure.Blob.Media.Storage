@@ -64,7 +64,7 @@ In load-balanced deployments, instances coordinate through a renewable Azure Blo
 
 1. Provision the database, storage account, and containers.
 2. Provide secrets through the deployment platform.
-3. Install the validated NuGet package version `1.0.14`.
+3. Install the validated NuGet package version `1.0.15`.
 4. Keep `AF_SMOKE_TESTS` disabled.
 5. Run the Managed Identity integration test when passwordless authentication is configured.
 6. Start one instance and verify startup logs.
@@ -91,6 +91,6 @@ Package rollback does not remove blobs. Any storage migration must have its own 
 
 - Configuration failure: verify both named sections and required keys.
 - Authorization failure: verify the selected startup mode, container existence/creation, blob data operations, retention listing/deletion, and lease permissions.
-- Image transformations missing: verify that the ImageSharp container and effective root contain generated cache blobs.
+- Image transformations missing: verify the imaging HMAC configuration, then confirm that the ImageSharp container and effective root contain generated cache blobs. Smoke transformation URLs are generated through Umbraco's registered image URL generator so configured authorization is exercised.
 - Host build lock: rebuild compatibility hosts sequentially.
 - Smoke route unavailable: verify Development environment and `AF_SMOKE_TESTS=1`.

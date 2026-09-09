@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.15
+
+- Generated smoke-test ImageSharp URLs through Umbraco's image URL generator so HMAC-protected transformations remain valid on current compatibility hosts.
+- Added regression coverage proving that generated authorization tokens are preserved by the loopback image smoke requests.
+
 ## 1.0.14
 
 - Removed the misleading Umbraco 17 database fallback from compatibility-host smoke runs.

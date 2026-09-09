@@ -41,7 +41,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.14
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.15
 ```
 
 ## Build and Test
@@ -225,7 +225,7 @@ Endpoints:
 - `POST /smoke/media-upload`
 - `POST /smoke/image-transform`
 
-The media check validates upload, overwrite, read-back, and delete. The image check uploads a temporary PNG, exercises `width`, `height`, `mode=crop`, and `v` query variants through the local ImageSharp pipeline, verifies that missing media returns `404`, and deletes the original PNG. Generated ImageSharp cache entries remain subject to the configured retention policy. Never enable diagnostic routes in staging or production.
+The media check validates upload, overwrite, read-back, and delete. The image check uploads a temporary PNG, generates HMAC-aware `width`, `height`, `mode=crop`, and `v` query variants through Umbraco's image URL generator, exercises them through the local ImageSharp pipeline, verifies that missing media returns `404`, and deletes the original PNG. Generated ImageSharp cache entries remain subject to the configured retention policy. Never enable diagnostic routes in staging or production.
 
 ## Security
 

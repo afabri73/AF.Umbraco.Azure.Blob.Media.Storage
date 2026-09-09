@@ -9,6 +9,8 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Umbraco.Cms.Core.Media;
+using Umbraco.Cms.Core.Models;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Tests;
@@ -151,13 +153,20 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
     {
         InMemoryAzureBlobFileSystem fileSystem = new();
         RecordingImageHandler imageHandler = new();
+        RecordingImageUrlGenerator imageUrlGenerator = new();
         using HttpClient httpClient = new(imageHandler);
+        using ServiceProvider requestServices = new ServiceCollection()
+            .AddSingleton<IImageUrlGenerator>(imageUrlGenerator)
+            .BuildServiceProvider();
         AzureBlobSmokeTestsMiddleware middleware = new(
             new SingleAzureBlobFileSystemProvider(fileSystem),
             new TestHostEnvironment(Environments.Development),
             new SingleHttpClientFactory(httpClient),
             NullLogger<AzureBlobSmokeTestsMiddleware>.Instance);
-        DefaultHttpContext context = new();
+        DefaultHttpContext context = new()
+        {
+            RequestServices = requestServices
+        };
         context.Request.Method = HttpMethods.Post;
         context.Request.Scheme = "http";
         context.Request.Host = new HostString("localhost", 5017);
@@ -173,10 +182,17 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
             await reader.ReadToEndAsync());
         Assert.Collection(
             imageHandler.RequestUris.Take(4),
-            uri => Assert.Equal("?width=1", uri.Query),
-            uri => Assert.Equal("?height=1", uri.Query),
-            uri => Assert.Equal("?width=1&height=1&mode=crop", uri.Query),
-            uri => Assert.Equal("?width=1&v=smoke", uri.Query));
+            uri => Assert.Equal("?width=1&token=smoke", uri.Query),
+            uri => Assert.Equal("?height=1&token=smoke", uri.Query),
+            uri => Assert.Equal("?width=1&height=1&mode=crop&token=smoke", uri.Query),
+            uri => Assert.Equal("?width=1&v=smoke&token=smoke", uri.Query));
+        Assert.All(imageHandler.RequestUris.Take(4), uri => Assert.Contains("token=smoke", uri.Query, StringComparison.Ordinal));
+        Assert.Collection(
+            imageUrlGenerator.Options,
+            options => Assert.Equal(1, options.Width),
+            options => Assert.Equal(1, options.Height),
+            options => Assert.Equal(ImageCropMode.Crop, options.ImageCropMode),
+            options => Assert.Equal("smoke", options.CacheBusterValue));
         Assert.Contains("/smoke/missing-", Assert.Single(imageHandler.RequestUris.Skip(4)).AbsolutePath, StringComparison.Ordinal);
         Assert.Equal(1, fileSystem.DeleteCallCount);
         Assert.Empty(fileSystem.Files);
@@ -236,6 +252,46 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
             };
             response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
             return Task.FromResult(response);
+        }
+    }
+
+    private sealed class RecordingImageUrlGenerator : IImageUrlGenerator
+    {
+        public IEnumerable<string> SupportedImageFileTypes => ["png"];
+
+        public List<ImageUrlGenerationOptions> Options { get; } = [];
+
+        public string? GetImageUrl(ImageUrlGenerationOptions options)
+        {
+            Options.Add(options);
+            if (options.ImageUrl is null)
+            {
+                return null;
+            }
+
+            List<string> query = [];
+            if (options.Width is int width)
+            {
+                query.Add($"width={width}");
+            }
+
+            if (options.Height is int height)
+            {
+                query.Add($"height={height}");
+            }
+
+            if (options.ImageCropMode is ImageCropMode cropMode)
+            {
+                query.Add($"mode={cropMode.ToString().ToLowerInvariant()}");
+            }
+
+            if (options.CacheBusterValue is string cacheBusterValue)
+            {
+                query.Add($"v={cacheBusterValue}");
+            }
+
+            query.Add("token=smoke");
+            return $"{options.ImageUrl}?{string.Join("&", query)}";
         }
     }
 

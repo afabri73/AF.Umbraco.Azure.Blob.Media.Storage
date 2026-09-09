@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core.Media;
+using Umbraco.Cms.Core.Models;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
@@ -200,20 +202,32 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                 fileCreated = true;
 
                 Uri mediaUri = BuildLoopbackMediaUri(context, fileSystem.GetUrl(imagePath));
-                string[] transformationQueries =
+                ImageUrlGenerationOptions[] transformationOptions =
                 [
-                    "width=1",
-                    "height=1",
-                    "width=1&height=1&mode=crop",
-                    "width=1&v=smoke"
+                    new(mediaUri.ToString()) { Width = 1 },
+                    new(mediaUri.ToString()) { Height = 1 },
+                    new(mediaUri.ToString())
+                    {
+                        Width = 1,
+                        Height = 1,
+                        ImageCropMode = ImageCropMode.Crop
+                    },
+                    new(mediaUri.ToString())
+                    {
+                        Width = 1,
+                        CacheBusterValue = "smoke"
+                    }
                 ];
                 IHttpClientFactory httpClientFactory = _httpClientFactory ??
                     context.RequestServices.GetRequiredService<IHttpClientFactory>();
                 HttpClient httpClient = httpClientFactory.CreateClient(SmokeHttpClientName);
+                IImageUrlGenerator imageUrlGenerator = context.RequestServices.GetRequiredService<IImageUrlGenerator>();
 
-                foreach (string query in transformationQueries)
+                foreach (ImageUrlGenerationOptions options in transformationOptions)
                 {
-                    Uri requestUri = new UriBuilder(mediaUri) { Query = query }.Uri;
+                    string generatedImageUrl = imageUrlGenerator.GetImageUrl(options) ??
+                        throw new InvalidOperationException("Umbraco did not generate an ImageSharp transformation URL.");
+                    Uri requestUri = BuildLoopbackMediaUri(context, generatedImageUrl);
                     using HttpResponseMessage response = await httpClient
                         .GetAsync(requestUri, context.RequestAborted)
                         .ConfigureAwait(false);
@@ -226,7 +240,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                         content.Length == 0)
                     {
                         throw new InvalidOperationException(
-                            $"Image transformation request '{query}' returned status {(int)response.StatusCode} or invalid image content.");
+                            $"Image transformation request returned status {(int)response.StatusCode} or invalid image content.");
                     }
                 }
 
