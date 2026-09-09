@@ -1,0 +1,143 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Azure;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Specialized;
+using Microsoft.Extensions.Logging;
+
+namespace AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
+
+/// <summary>
+/// Coordinates cache-retention sweeps across application instances by using a renewable Azure Blob lease.
+/// </summary>
+internal interface IAzureBlobRetentionLeaseCoordinator
+{
+    /// <summary>
+    /// Attempts to acquire the retention lease without waiting for another instance.
+    /// </summary>
+    /// <param name="containerClient">The configured ImageSharp container client.</param>
+    /// <param name="leaseBlobName">The blob used to coordinate the sweep.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>An asynchronous lease handle, or <see langword="null"/> when another instance owns the lease.</returns>
+    Task<IAsyncDisposable?> TryAcquireAsync(
+        BlobContainerClient containerClient,
+        string leaseBlobName,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Azure Blob implementation of the distributed retention lease coordinator.
+/// </summary>
+/// <param name="logger">The structured logger for lease diagnostics.</param>
+internal sealed class AzureBlobRetentionLeaseCoordinator(
+    ILogger<AzureBlobRetentionLeaseCoordinator> logger) : IAzureBlobRetentionLeaseCoordinator
+{
+    private const string LogPrefix = "[AFUABMS]";
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan LeaseRenewInterval = TimeSpan.FromSeconds(30);
+
+    /// <inheritdoc/>
+    public async Task<IAsyncDisposable?> TryAcquireAsync(
+        BlobContainerClient containerClient,
+        string leaseBlobName,
+        CancellationToken cancellationToken)
+    {
+        BlobClient leaseBlobClient = containerClient.GetBlobClient(leaseBlobName);
+
+        try
+        {
+            await leaseBlobClient
+                .UploadAsync(BinaryData.FromString("AF Umbraco Azure Blob cache-retention lease"), overwrite: false, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 409)
+        {
+            // The coordination blob is intentionally shared by all instances using this cache root.
+        }
+
+        BlobLeaseClient leaseClient = leaseBlobClient.GetBlobLeaseClient();
+        try
+        {
+            await leaseClient.AcquireAsync(LeaseDuration, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return new RenewableBlobLease(leaseClient, logger);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 409)
+        {
+            logger.LogDebug(
+                "{LogPrefix} Cache retention sweep skipped because another instance owns lease blob '{LeaseBlobName}'.",
+                LogPrefix,
+                leaseBlobName);
+            return null;
+        }
+    }
+
+    private sealed class RenewableBlobLease : IAsyncDisposable
+    {
+        private readonly BlobLeaseClient _leaseClient;
+        private readonly ILogger _logger;
+        private readonly CancellationTokenSource _renewalCancellation = new();
+        private readonly Task _renewalTask;
+
+        public RenewableBlobLease(BlobLeaseClient leaseClient, ILogger logger)
+        {
+            _leaseClient = leaseClient;
+            _logger = logger;
+            _renewalTask = RenewUntilReleasedAsync(_renewalCancellation.Token);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _renewalCancellation.CancelAsync().ConfigureAwait(false);
+
+            try
+            {
+                await _renewalTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when the sweep releases the renewable lease.
+            }
+
+            try
+            {
+                await _leaseClient.ReleaseAsync(cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (RequestFailedException ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "{LogPrefix} Unable to release the cache-retention lease. The finite lease will expire automatically.",
+                    LogPrefix);
+            }
+            finally
+            {
+                _renewalCancellation.Dispose();
+            }
+        }
+
+        private async Task RenewUntilReleasedAsync(CancellationToken cancellationToken)
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await Task.Delay(LeaseRenewInterval, cancellationToken).ConfigureAwait(false);
+
+                try
+                {
+                    await _leaseClient.RenewAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (RequestFailedException ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "{LogPrefix} Unable to renew the cache-retention lease. Concurrent cleanup is possible if the sweep exceeds the remaining lease duration.",
+                        LogPrefix);
+                }
+            }
+        }
+    }
+}

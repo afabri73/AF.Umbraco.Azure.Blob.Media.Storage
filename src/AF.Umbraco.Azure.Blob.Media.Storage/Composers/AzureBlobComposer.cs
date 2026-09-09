@@ -38,6 +38,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
             {
                 builder.Services.TryAddTransient<AzureBlobSmokeTestsMiddleware>();
             }
+            builder.Services.TryAddSingleton<IAzureBlobRetentionLeaseCoordinator, AzureBlobRetentionLeaseCoordinator>();
             builder.Services.AddHostedService<AzureBlobStartupConnectivityHostedService>();
             builder.Services.AddHostedService<AzureBlobCacheRetentionCleanupHostedService>();
             builder.Services.Configure<UmbracoPipelineOptions>(options =>

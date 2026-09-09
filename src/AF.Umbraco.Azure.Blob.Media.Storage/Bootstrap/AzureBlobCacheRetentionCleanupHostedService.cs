@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using AF.Umbraco.Azure.Blob.Media.Storage.Configuration;
@@ -18,15 +19,22 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Bootstrap;
 /// </summary>
 /// <param name="configuration">The application configuration containing cache-retention settings.</param>
 /// <param name="azureBlobOptions">The named Azure Blob options used by the ImageSharp filesystem.</param>
+/// <param name="leaseCoordinator">The distributed lease coordinator that prevents concurrent sweeps.</param>
 /// <param name="logger">The structured logger for cleanup diagnostics.</param>
 internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     IConfiguration configuration,
     IOptionsMonitor<AzureBlobFileSystemOptions> azureBlobOptions,
+    IAzureBlobRetentionLeaseCoordinator leaseCoordinator,
     ILogger<AzureBlobCacheRetentionCleanupHostedService> logger) : BackgroundService
 {
     private const string LogPrefix = "[AFUABMS]";
     private const string ImageSharpSectionPath = "Umbraco:Storage:AzureBlob:ImageSharp";
     private const string ImageSharpFileSystemName = "ImageSharp";
+    private const string LeaseBlobFileName = ".af-cache-retention.lock";
+    private const int DefaultMaxBlobsPerSweep = 10_000;
+    private const int MaximumAllowedBlobsPerSweep = 1_000_000;
+    private const int DefaultSweepJitterSeconds = 300;
+    private const int MaximumSweepJitterSeconds = 3_600;
     private static readonly TimeSpan DefaultDisabledPoll = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan RetryOnError = TimeSpan.FromMinutes(1);
 
@@ -67,7 +75,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         }
     }
 
-    private CacheRetentionRuntimeSettings ResolveSettings()
+    internal CacheRetentionRuntimeSettings ResolveSettings()
     {
         IConfigurationSection imageSharpSection = configuration.GetSection(ImageSharpSectionPath);
         IConfigurationSection retentionSection = imageSharpSection.GetSection("CacheRetention");
@@ -75,6 +83,14 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         AzureBlobFileSystemOptions storageOptions = azureBlobOptions.Get(ImageSharpFileSystemName);
         string containerName = storageOptions.ContainerName ?? string.Empty;
         string containerRootPath = AzureBlobCachePath.Resolve(storageOptions.ContainerRootPath);
+        int maxBlobsPerSweep = Math.Clamp(
+            retentionSection.GetValue<int?>("MaxBlobsPerSweep") ?? DefaultMaxBlobsPerSweep,
+            1,
+            MaximumAllowedBlobsPerSweep);
+        int sweepJitterSeconds = Math.Clamp(
+            retentionSection.GetValue<int?>("SweepJitterSeconds") ?? DefaultSweepJitterSeconds,
+            0,
+            MaximumSweepJitterSeconds);
 
         bool testModeEnable = retentionSection.GetValue<bool?>("TestModeEnable") ?? false;
         if (testModeEnable)
@@ -87,7 +103,9 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 ContainerName: containerName,
                 ContainerRootPath: containerRootPath,
                 MaxAge: TimeSpan.FromMinutes(Math.Max(1, testModeMaxAgeMinutes)),
-                SweepInterval: TimeSpan.FromSeconds(Math.Max(5, testModeSweepSeconds)));
+                SweepInterval: TimeSpan.FromSeconds(Math.Max(5, testModeSweepSeconds)),
+                MaxBlobsPerSweep: maxBlobsPerSweep,
+                SweepJitterSeconds: sweepJitterSeconds);
         }
 
         bool enabled = retentionSection.GetValue<bool?>("Enabled") ?? false;
@@ -98,10 +116,14 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             ContainerName: containerName,
             ContainerRootPath: containerRootPath,
             MaxAge: TimeSpan.FromDays(Math.Max(1, numberOfDays)),
-            SweepInterval: TimeSpan.FromHours(12));
+            SweepInterval: TimeSpan.FromHours(12),
+            MaxBlobsPerSweep: maxBlobsPerSweep,
+            SweepJitterSeconds: sweepJitterSeconds);
     }
 
-    private async Task CleanupExpiredCacheIfNeededAsync(CacheRetentionRuntimeSettings settings, CancellationToken cancellationToken)
+    internal async Task CleanupExpiredCacheIfNeededAsync(
+        CacheRetentionRuntimeSettings settings,
+        CancellationToken cancellationToken)
     {
         if (!await _retentionSweepLock.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
@@ -128,36 +150,29 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             BlobContainerClient containerClient = azureBlobOptions
                 .Get(ImageSharpFileSystemName)
                 .CreateBlobContainerClient();
-            DateTimeOffset cutoff = DateTimeOffset.UtcNow.Subtract(settings.MaxAge);
             string cachePrefix = AzureBlobCachePath.ToListingPrefix(settings.ContainerRootPath);
+            string leaseBlobName = $"{cachePrefix}{LeaseBlobFileName}";
 
-            int deletedCount = 0;
-            await foreach (BlobItem blob in containerClient.GetBlobsAsync(prefix: cachePrefix, cancellationToken: cancellationToken))
+            await using IAsyncDisposable? retentionLease = await leaseCoordinator
+                .TryAcquireAsync(containerClient, leaseBlobName, cancellationToken)
+                .ConfigureAwait(false);
+            if (retentionLease is null)
             {
-                DateTimeOffset? lastModified = blob.Properties.LastModified;
-                if (!lastModified.HasValue || lastModified.Value >= cutoff)
-                {
-                    continue;
-                }
-
-                Response<bool> result = await containerClient
-                    .DeleteBlobIfExistsAsync(blob.Name, DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (result.Value)
-                {
-                    deletedCount++;
-                }
+                _nextRetentionSweepUtc = CalculateNextSweep(DateTimeOffset.UtcNow, RetryOnError, settings.SweepJitterSeconds);
+                return;
             }
 
-            logger.LogInformation(
-                "{LogPrefix} Azure Blob cache retention sweep completed. Container={ContainerName}; Deleted={DeletedCount}; MaxAge={MaxAge}.",
-                LogPrefix,
-                settings.ContainerName,
-                deletedCount,
-                settings.MaxAge);
+            await SweepExpiredBlobsAsync(
+                containerClient,
+                settings,
+                cachePrefix,
+                leaseBlobName,
+                cancellationToken).ConfigureAwait(false);
 
-            _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(settings.SweepInterval);
+            _nextRetentionSweepUtc = CalculateNextSweep(
+                DateTimeOffset.UtcNow,
+                settings.SweepInterval,
+                settings.SweepJitterSeconds);
         }
         catch (OperationCanceledException)
         {
@@ -178,10 +193,97 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         }
     }
 
-    private sealed record CacheRetentionRuntimeSettings(
+    private async Task SweepExpiredBlobsAsync(
+        BlobContainerClient containerClient,
+        CacheRetentionRuntimeSettings settings,
+        string cachePrefix,
+        string leaseBlobName,
+        CancellationToken cancellationToken)
+    {
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow.Subtract(settings.MaxAge);
+        int scannedCount = 0;
+        int deletedCount = 0;
+        int failedCount = 0;
+        bool scanLimitReached = false;
+
+        await foreach (BlobItem blob in containerClient.GetBlobsAsync(prefix: cachePrefix, cancellationToken: cancellationToken))
+        {
+            if (scannedCount >= settings.MaxBlobsPerSweep)
+            {
+                scanLimitReached = true;
+                break;
+            }
+
+            scannedCount++;
+            if (string.Equals(blob.Name, leaseBlobName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            DateTimeOffset? lastModified = blob.Properties.LastModified;
+            if (!lastModified.HasValue || lastModified.Value >= cutoff)
+            {
+                continue;
+            }
+
+            try
+            {
+                Response<bool> result = await containerClient
+                    .DeleteBlobIfExistsAsync(blob.Name, DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (result.Value)
+                {
+                    deletedCount++;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (RequestFailedException ex)
+            {
+                failedCount++;
+                logger.LogWarning(
+                    ex,
+                    "{LogPrefix} Unable to delete expired ImageSharp cache blob '{BlobName}'.",
+                    LogPrefix,
+                    blob.Name);
+            }
+        }
+
+        stopwatch.Stop();
+        logger.LogInformation(
+            "{LogPrefix} Azure Blob cache retention sweep completed. Container={ContainerName}; Prefix={CachePrefix}; Scanned={ScannedCount}; Deleted={DeletedCount}; Failed={FailedCount}; LimitReached={ScanLimitReached}; DurationMs={DurationMilliseconds}; MaxAge={MaxAge}.",
+            LogPrefix,
+            settings.ContainerName,
+            cachePrefix,
+            scannedCount,
+            deletedCount,
+            failedCount,
+            scanLimitReached,
+            stopwatch.ElapsedMilliseconds,
+            settings.MaxAge);
+    }
+
+    private static DateTimeOffset CalculateNextSweep(
+        DateTimeOffset now,
+        TimeSpan interval,
+        int maximumJitterSeconds)
+    {
+        int jitterSeconds = maximumJitterSeconds == 0
+            ? 0
+            : Random.Shared.Next(0, maximumJitterSeconds + 1);
+        return now.Add(interval).AddSeconds(jitterSeconds);
+    }
+
+    internal sealed record CacheRetentionRuntimeSettings(
         bool Enabled,
         string ContainerName,
         string ContainerRootPath,
         TimeSpan MaxAge,
-        TimeSpan SweepInterval);
+        TimeSpan SweepInterval,
+        int MaxBlobsPerSweep,
+        int SweepJitterSeconds);
 }

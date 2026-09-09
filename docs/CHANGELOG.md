@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.2
+
+- Added renewable Blob lease coordination for cache retention across multiple application instances.
+- Added randomized scheduling, bounded enumeration, per-blob failure isolation, and structured retention metrics.
+- Added `MaxBlobsPerSweep` and `SweepJitterSeconds` settings with documented safety bounds.
+
 ## 1.0.1
 
 - Updated startup validation to reuse the named provider clients, preserving custom factories, Managed Identity credentials, endpoints, and retry policies.
