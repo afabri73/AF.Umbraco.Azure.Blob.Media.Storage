@@ -51,9 +51,11 @@ For Umbraco 18, set `Umbraco:CMS:Imaging:HMACSecretKey` in the git-ignored `apps
 
 1. Separate containers with minimal settings.
 2. Shared container with explicit `ContainerRootPath` isolation.
-3. Validate startup checks with pre-existing containers.
-4. Validate startup checks with missing containers (should be auto-created).
-5. Media upload in backoffice (standard Umbraco behavior).
+3. Validate `ValidateOnly` with pre-existing and missing containers.
+4. Validate `CreateIfMissing` with an absent container.
+5. Validate Managed Identity or a custom provider client factory.
+6. Run two hosts against one cache root and confirm lease contention skips one retention sweep.
+7. Media upload and ImageSharp width/height/crop transformations.
 
 ## Smoke Endpoints
 
@@ -71,6 +73,9 @@ Routes:
 - `GET /smoke/health`
 - `GET /smoke/debug-test`
 - `POST /smoke/media-upload`
+- `POST /smoke/image-transform`
+
+The image route accepts only a loopback request host. It exercises `width`, `height`, `mode=crop`, and `v` ImageSharp queries, verifies a missing media URL returns `404`, and deletes its temporary original image.
 
 ## Smoke Script
 
@@ -102,8 +107,21 @@ Typical fail-fast causes:
 
 - missing `Media` or `ImageSharp` section
 - missing `ConnectionString` or `ContainerName`
-- invalid storage credentials/endpoint
-- insufficient permissions for account connectivity or container creation
+- invalid storage credentials or endpoint
+- unsupported `Startup:Mode`
+- insufficient permissions for container existence/creation or blob data operations
+- missing pre-provisioned containers in `ValidateOnly` mode
+
+Azure `401` and `403` responses are propagated as authorization failures. They are not converted to missing-container results.
+
+## Verify a Packed Package
+
+```bash
+dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output
+scripts/verify-package.sh output/AF.Umbraco.Azure.Blob.Media.Storage.<version>.nupkg
+```
+
+The verifier checks package metadata, dependency ranges, documentation and assemblies, then restores, builds, and runs minimal consumers on .NET 9 and .NET 10.
 
 ## Coding Notes
 

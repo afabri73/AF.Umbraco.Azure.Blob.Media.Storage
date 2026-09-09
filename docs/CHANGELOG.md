@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.0.4
+
+- Added automated `.nupkg` content, dependency-range, runtime-type, and minimal-consumer verification for .NET 9 and .NET 10.
+- Extended package verification to pull requests and main-branch builds while keeping artifact upload restricted to manual runs.
+- Updated README, configuration, architecture, API, testing, maintenance, security, project-structure, development, and manual documentation for the current behavior.
+- Aligned NuGet and marketplace descriptions with provider-client startup validation, Managed Identity support, and bounded multi-instance retention.
+
 ## 1.0.3
 
 - Added startup, retention, composer, and Azure Blob ImageSharp cache regression coverage on .NET 9 and .NET 10.

@@ -21,6 +21,8 @@ Configure both:
 
 Each section requires a connection string and container name. Separate media and cache containers are recommended. If one container is shared, configure distinct roots.
 
+The default startup mode creates missing containers. Use `Umbraco:Storage:AzureBlob:Startup:Mode=ValidateOnly` when containers are pre-provisioned and the application must not create them.
+
 See [Configuration](../CONFIGURATION.md) for complete examples.
 
 ## Verify the Installation
@@ -33,13 +35,13 @@ See [Configuration](../CONFIGURATION.md) for complete examples.
 
 ## Enable Retention
 
-Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again.
+Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again. In multi-instance deployments, a renewable lease allows only one instance to sweep a cache root at a time.
 
 ## Common Problems
 
 ### Startup is blocked
 
-Check the required sections, connection strings, container names, network access, and Azure permissions.
+Check the required sections, connection strings or service URIs, container names, startup mode, network access, and Azure permissions. A `401` or `403` indicates an authentication or authorization problem; it is not treated as a missing container.
 
 ### Original images work but crops do not
 
@@ -48,6 +50,8 @@ Check ImageSharp configuration, the cache container, the effective cache root, a
 ### Smoke endpoints return 404
 
 They are available only when the host runs in Development with `AF_SMOKE_TESTS=1`.
+
+The image transformation smoke endpoint also requires the request host to be loopback (`localhost`, `127.0.0.1`, or `::1`).
 
 ### Media is missing after changing configuration
 

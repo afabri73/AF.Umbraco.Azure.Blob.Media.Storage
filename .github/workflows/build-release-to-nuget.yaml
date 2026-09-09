@@ -1,6 +1,7 @@
 name: Build Release to NuGet
 
 on:
+  pull_request:
   push:
     branches:
       - main
@@ -43,9 +44,14 @@ jobs:
       - name: Dependency audit
         run: dotnet list $SOLUTION_PATH package --vulnerable --include-transitive --no-restore
 
-      - name: Pack (manual only, version from csproj)
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+      - name: Pack for verification
         run: dotnet pack $PROJECT_PATH -c Release --no-build -o $PACKAGE_OUTPUT_DIRECTORY
+
+      - name: Verify package contents and consumer load
+        run: |
+          packages=("$PACKAGE_OUTPUT_DIRECTORY"/AF.Umbraco.Azure.Blob.Media.Storage.*.nupkg)
+          test "${#packages[@]}" -eq 1
+          scripts/verify-package.sh "${packages[0]}"
 
       - name: Upload package artifact
         if: ${{ github.event_name == 'workflow_dispatch' }}

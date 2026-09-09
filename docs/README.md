@@ -5,9 +5,9 @@ This directory contains the maintained technical and operational documentation f
 ## Start Here
 
 - [Architecture](ARCHITECTURE.md): package boundaries, composition, startup, retention, and diagnostics.
-- [Configuration](CONFIGURATION.md): required settings, cache retention, and supported storage layouts.
+- [Configuration](CONFIGURATION.md): required settings, startup modes, passwordless authentication, cache retention, and supported storage layouts.
 - [Development](DEVELOPMENT.md): prerequisites, build commands, compatibility hosts, and local smoke checks.
-- [Testing](TESTING.md): automated and storage-backed verification strategy.
+- [Testing](TESTING.md): automated, package-consumer, and storage-backed verification strategy.
 - [Security](SECURITY.md): secrets, permissions, diagnostic endpoints, and dependency review.
 - [Dependency audit](DEPENDENCY_AUDIT.md): current advisory findings, compatibility constraints, and release decision process.
 - [Maintenance](MAINTENANCE.md): dependency upgrades, release checks, logging, and documentation alignment.

@@ -14,6 +14,7 @@ Main registrations:
 - `AddAzureBlobImageSharpCache("ImageSharp")`
 - `AzureBlobStartupConnectivityHostedService`
 - `AzureBlobCacheRetentionCleanupHostedService`
+- internal `AzureBlobRetentionLeaseCoordinator`
 - optional `AzureBlobSmokeTestsMiddleware` when `AF_SMOKE_TESTS=1`
 
 Pipeline filters:
@@ -34,8 +35,10 @@ Responsibilities:
 - requires keys per section:
   - `ConnectionString`
   - `ContainerName`
-- checks connectivity with `BlobServiceClient.GetPropertiesAsync`
-- ensures containers exist with `BlobContainerClient.CreateIfNotExistsAsync`
+- creates each client from the corresponding named provider options
+- supports `CreateIfMissing` (default) and `ValidateOnly` startup modes
+- creates missing containers only in `CreateIfMissing` mode
+- propagates authorization failures without converting them to missing-container results
 - fails startup when requirements are not met
 
 Log prefix: `[AFUABMS]`
@@ -49,8 +52,12 @@ Responsibilities:
 - reads `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`
 - applies normal mode retention (`Enabled`, `NumberOfDays`)
 - applies test mode retention (`TestModeEnable`, `TestModeSweepSeconds`, `TestModeMaxAgeMinutes`)
+- bounds each sweep through `MaxBlobsPerSweep`
+- applies randomized scheduling through `SweepJitterSeconds`
 - deletes expired cache blobs only under the effective ImageSharp `ContainerRootPath`
 - creates the client from the named provider options so configured client factories and retry policies are preserved
+- coordinates instances through a renewable lease blob and isolates individual deletion failures
+- logs scanned, deleted, failed, limit-reached, and duration metrics
 
 Log prefix: `[AFUABMS]`
 
@@ -65,13 +72,17 @@ Endpoints:
 - `GET /smoke/debug-test`
   - verifies filesystem reachability (`FileExists` on generated path)
 - `POST /smoke/media-upload`
-  - writes, checks, reads, and removes a temporary text file in media storage
+  - writes, overwrites, checks, reads, and removes a temporary text file in media storage
+- `POST /smoke/image-transform`
+  - uploads a temporary PNG and performs loopback ImageSharp requests for `width`, `height`, `mode=crop`, and `v`
+  - requires a loopback request host, verifies missing media returns `404`, and removes the original PNG
 
 Non-smoke paths and every request outside Development continue through the remaining middleware pipeline.
 
 ## Error Behavior
 
 - missing required configuration produces `InvalidOperationException` and blocks startup
-- malformed connection strings produce `FormatException` and block startup
+- malformed endpoints or connection strings produce `FormatException` and block startup
 - Azure service or authorization failures propagate as `RequestFailedException`
-- retention failures are logged as warnings and retried without terminating the host
+- retention setup failures are logged as warnings and retried without terminating the host
+- individual retention deletion failures are logged and do not abort the remaining sweep

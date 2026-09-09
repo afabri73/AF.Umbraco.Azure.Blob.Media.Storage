@@ -30,14 +30,17 @@ Run dependency-audit output for the package and all compatibility hosts. Vulnera
 ## Operational Regression Checklist
 
 1. Startup checks required config for both `Media` and `ImageSharp`.
-2. Startup connectivity check passes/fails correctly.
-3. Container ensure logic creates missing containers during startup checks.
-4. Cache-retention cleanup respects `ImageSharp:CacheRetention` settings.
-5. ImageSharp cache writes under expected container/path layout.
-6. Retention enumerates only the effective ImageSharp cache prefix.
-7. Smoke endpoints are available only when `AF_SMOKE_TESTS=1` in Development.
-8. Smoke uploads are removed after validation.
-9. Unit tests pass on .NET 9 and .NET 10.
+2. Startup uses the named provider clients and preserves custom factories.
+3. `CreateIfMissing` creates absent containers; `ValidateOnly` never creates them.
+4. Azure `401`/`403` failures remain visible and block startup.
+5. Cache-retention cleanup respects `ImageSharp:CacheRetention` settings.
+6. ImageSharp cache writes under expected container/path layout.
+7. Retention enumerates only the effective ImageSharp cache prefix.
+8. Retention lease coordination, scan limits, jitter, and failure isolation work as configured.
+9. Smoke endpoints are available only when `AF_SMOKE_TESTS=1` in Development.
+10. Smoke uploads are removed after validation.
+11. Unit tests pass on .NET 9 and .NET 10.
+12. The `.nupkg` verifier passes for both consumer target frameworks.
 
 ## Documentation Alignment Checklist
 
@@ -65,7 +68,6 @@ Maintain consistent severity:
 
 - `LogInformation`: successful checks
 - `LogCritical`: startup-blocking configuration/connectivity failures
-- `LogError`: runtime failures or container ensure failures before rethrow
 - `LogWarning`: non-blocking package warnings
 
 ## Known Build Caveat

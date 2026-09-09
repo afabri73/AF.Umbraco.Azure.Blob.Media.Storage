@@ -45,16 +45,18 @@ Startup is blocked when:
 - a required Azure Blob section is absent;
 - a connection string or container name is empty;
 - the connection string is malformed;
-- Azure Storage connectivity fails;
-- a required container cannot be ensured.
+- Azure Storage rejects access;
+- a required container cannot be created in `CreateIfMissing` mode or does not exist in `ValidateOnly` mode.
 
 Review `[AFUABMS]` log entries for the failing section and operation.
+
+Startup uses the named provider clients. Managed Identity, custom endpoints, client options, and retry policies configured through the official provider apply to the fail-fast checks as well as runtime storage operations.
 
 ## Cache Retention
 
 Retention is disabled by default. When enabled, it lists and deletes only blobs below the effective ImageSharp `ContainerRootPath`. Empty roots resolve to `cache`.
 
-In load-balanced deployments, each application instance currently runs its own retention service. Schedule and storage impact must be evaluated before enabling retention on multiple nodes.
+In load-balanced deployments, instances coordinate through a renewable Azure Blob lease. Only the lease owner enumerates and deletes during a sweep. `MaxBlobsPerSweep` bounds storage work, `SweepJitterSeconds` spreads schedules, and completion logs report scanned, deleted, failed, limit-reached, and duration metrics.
 
 ## Deployment
 
@@ -70,7 +72,7 @@ In load-balanced deployments, each application instance currently runs its own r
 
 Package versioning is controlled by the changelog and project manifest. During development, keep the published version unchanged and record pending changes under `Unreleased`.
 
-The manual GitHub Actions workflow builds, tests, packs, and uploads a NuGet artifact. Publishing to NuGet remains a separate controlled action.
+GitHub Actions builds, tests, creates an ephemeral package, and validates it through minimal .NET 9 and .NET 10 consumers. Only a manually dispatched workflow uploads the NuGet artifact. Publishing to NuGet remains a separate controlled action.
 
 ## Rollback
 
@@ -85,7 +87,7 @@ Package rollback does not remove blobs. Any storage migration must have its own 
 ## Troubleshooting
 
 - Configuration failure: verify both named sections and required keys.
-- Authorization failure: verify account-level checks, container creation, listing, and blob permissions.
+- Authorization failure: verify the selected startup mode, container existence/creation, blob data operations, retention listing/deletion, and lease permissions.
 - Image transformations missing: verify that the ImageSharp container and effective root contain generated cache blobs.
 - Host build lock: rebuild compatibility hosts sequentially.
 - Smoke route unavailable: verify Development environment and `AF_SMOKE_TESTS=1`.

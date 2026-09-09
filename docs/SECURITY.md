@@ -12,20 +12,25 @@ Never commit:
 
 Use environment variables, .NET user secrets, a managed secret store, or git-ignored `appsettings.Local.json` files. Tracked configuration files must contain placeholders only.
 
+Prefer passwordless authentication for Azure-hosted workloads. Use `DefaultAzureCredential` where its credential chain is appropriate for local development, and use an explicit `ManagedIdentityCredential` in production Azure environments. Configure the credential through the official provider's named `BlobContainerClient` factories; package startup and retention operations reuse those clients.
+
 ## Azure Permissions
 
 Grant the minimum permissions required by the enabled behavior:
 
-- startup connectivity validation reads storage service properties;
-- startup container assurance may create containers;
+- `ValidateOnly` startup mode reads container existence and never attempts creation;
+- `CreateIfMissing` startup mode may create configured containers;
 - media operations read, create, update, and delete blobs;
-- cache retention lists and deletes blobs only under the effective cache prefix.
+- ImageSharp reads and writes transformed cache blobs;
+- cache retention lists and deletes blobs under the effective cache prefix and manages the renewable lease on `.af-cache-retention.lock`.
 
-If production identities must not create containers, provision containers before deployment and review the startup validation policy before enabling the package.
+If production identities must not create containers, provision containers before deployment and select `Umbraco:Storage:AzureBlob:Startup:Mode=ValidateOnly`. Scope role assignments to the required account or containers and review the permissions included by the selected Azure built-in role.
+
+See [Authorize access to blobs using Microsoft Entra ID](https://learn.microsoft.com/en-us/azure/storage/blobs/authorize-access-azure-active-directory) and [Azure roles for Blob Storage](https://learn.microsoft.com/en-us/azure/storage/blobs/assign-azure-role-data-access).
 
 ## Diagnostic Endpoints
 
-Smoke endpoints require `AF_SMOKE_TESTS=1` and the Development environment. They must remain disabled in staging and production because the upload route performs storage writes.
+Smoke endpoints require `AF_SMOKE_TESTS=1` and the Development environment. They must remain disabled in staging and production because the media and image routes perform storage writes. The image route accepts only a loopback request host before issuing its internal ImageSharp checks.
 
 ## Logs
 

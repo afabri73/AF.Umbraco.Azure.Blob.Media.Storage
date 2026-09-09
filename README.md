@@ -6,8 +6,8 @@ This package configures Umbraco to use Azure Blob for:
 
 - Media filesystem
 - ImageSharp cache
-- Startup fail-fast checks (configuration, connectivity, containers)
-- Configurable ImageSharp cache-retention cleanup
+- Startup fail-fast checks using the provider-configured Azure clients
+- Bounded, multi-instance-safe ImageSharp cache-retention cleanup
 - Optional smoke endpoints (`AF_SMOKE_TESTS=1`)
 
 **No `Program.cs` changes are required.**
@@ -80,6 +80,19 @@ Optional keys:
 - `ContainerRootPath`
 - `VirtualPath`
 
+## Startup Validation
+
+Configuration path:
+
+- `Umbraco:Storage:AzureBlob:Startup:Mode`
+
+Supported modes:
+
+- `CreateIfMissing` (default): verifies access and creates either container when absent.
+- `ValidateOnly`: verifies that both containers already exist and never attempts creation.
+
+Startup validation uses the same named `BlobContainerClient` factories as the media and ImageSharp providers. Custom credentials, endpoints, client options, and retry policies therefore apply consistently to startup and runtime operations. Azure `401`/`403` failures remain visible as authorization errors and block startup.
+
 ## Cache Retention Cleanup
 
 Configuration path:
@@ -90,14 +103,18 @@ Supported keys:
 
 - `Enabled` (default `false`)
 - `NumberOfDays` (default `90`)
+- `MaxBlobsPerSweep` (default `10000`, clamped to `1`-`1000000`)
+- `SweepJitterSeconds` (default `300`, clamped to `0`-`3600`)
 - `TestModeEnable` (default `false`)
 - `TestModeSweepSeconds` (default `30`)
 - `TestModeMaxAgeMinutes` (default `10`)
 
 Behavior:
 
-- normal mode: deletes cache blobs older than `NumberOfDays` every 12 hours
+- normal mode: deletes cache blobs older than `NumberOfDays` every 12 hours, plus randomized jitter
 - test mode: sweep/max-age controlled by `TestModeSweepSeconds` / `TestModeMaxAgeMinutes`
+
+Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob. Each sweep is bounded by `MaxBlobsPerSweep` and logs scanned, deleted, failed, limit, and duration values.
 
 ## Storage Layout
 
@@ -122,6 +139,9 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
+        "Startup": {
+          "Mode": "CreateIfMissing"
+        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17",
@@ -136,6 +156,8 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
           "CacheRetention": {
             "Enabled": false,
             "NumberOfDays": 90,
+            "MaxBlobsPerSweep": 10000,
+            "SweepJitterSeconds": 300,
             "TestModeEnable": false,
             "TestModeSweepSeconds": 30,
             "TestModeMaxAgeMinutes": 10
@@ -146,6 +168,27 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
   }
 }
 ```
+
+## Managed Identity
+
+For passwordless Azure deployments, set each `ConnectionString` value to the Blob service URI, for example `https://myaccount.blob.core.windows.net`, and configure the official provider client factory with an Azure Identity credential:
+
+```csharp
+using Azure.Identity;
+using Azure.Storage.Blobs;
+using Microsoft.Extensions.DependencyInjection;
+using Umbraco.StorageProviders.AzureBlob.IO;
+
+builder.Services.PostConfigure<AzureBlobFileSystemOptions>("Media", options =>
+    options.TryCreateBlobContainerClientUsingUri(uri =>
+        new BlobContainerClient(uri, new ManagedIdentityCredential())));
+
+builder.Services.PostConfigure<AzureBlobFileSystemOptions>("ImageSharp", options =>
+    options.TryCreateBlobContainerClientUsingUri(uri =>
+        new BlobContainerClient(uri, new ManagedIdentityCredential())));
+```
+
+Use `DefaultAzureCredential` for local passwordless development when appropriate, and prefer an explicit `ManagedIdentityCredential` in Azure production environments. Pre-provision containers and select `ValidateOnly` when the application identity must not create containers. See the [Azure SDK authentication guidance](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/best-practices).
 
 ## Smoke Endpoints (Opt-In)
 
@@ -161,13 +204,14 @@ Endpoints:
 - `GET /smoke/health`
 - `GET /smoke/debug-test`
 - `POST /smoke/media-upload`
+- `POST /smoke/image-transform`
 
-The upload check removes its temporary blob after validation. Never enable diagnostic routes in staging or production.
+The media check validates upload, overwrite, read-back, and delete. The image check uploads a temporary PNG, exercises `width`, `height`, `mode=crop`, and `v` query variants through the local ImageSharp pipeline, verifies that missing media returns `404`, and deletes the original PNG. Generated ImageSharp cache entries remain subject to the configured retention policy. Never enable diagnostic routes in staging or production.
 
 ## Security
 
 - Keep connection strings, HMAC keys, database credentials, and unattended-install passwords in environment variables, user secrets, or git-ignored `appsettings.Local.json` files.
-- Grant only the Azure Storage permissions required by startup validation, container creation, media operations, and optional retention cleanup.
+- Grant only the Azure Storage permissions required by the selected startup mode, media/cache operations, and optional retention cleanup and lease coordination.
 - Keep `AF_SMOKE_TESTS` disabled outside local or isolated CI environments.
 - Review dependency advisories before publishing each release.
 

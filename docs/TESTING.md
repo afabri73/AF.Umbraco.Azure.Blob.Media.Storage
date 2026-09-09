@@ -20,7 +20,14 @@ The current regression suite verifies:
 
 - composer ordering after Umbraco ImageSharp composition;
 - normalization and isolation of the effective ImageSharp cache root;
-- Development-only exposure of diagnostic routes.
+- Development-only exposure of diagnostic routes;
+- provider-client reuse and `CreateIfMissing`/`ValidateOnly` startup behavior;
+- missing-container and Azure `403` error propagation;
+- bounded retention sweeps, distributed-lease contention, lock exclusion, per-blob failure isolation, and cancellation.
+- Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
+- smoke upload/overwrite/read/delete plus `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
+
+The suite currently runs 30 tests on each target framework.
 
 ## Formatting
 
@@ -48,9 +55,18 @@ Optional environment variable:
 
 - `UMBRACO_DB_PROVIDER`
 
-The script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration, starts the selected host in Development, checks the liveness and storage routes, stops the host, and then restores any pre-existing local configuration.
+The script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration, starts the selected host in Development, checks liveness, media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration.
 
 ## Release Verification
+
+Create and verify a package after the solution build and tests:
+
+```bash
+dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output
+scripts/verify-package.sh output/AF.Umbraco.Azure.Blob.Media.Storage.<version>.nupkg
+```
+
+The verifier checks the package ID, dependency ranges, README, XML documentation, assemblies for .NET 9 and .NET 10, expected runtime types, and loading from a minimal consumer on both target frameworks. CI performs this ephemeral package verification on pull requests and `main`; only manually dispatched runs upload the artifact.
 
 Before publishing:
 
@@ -58,4 +74,4 @@ Before publishing:
 - build all compatibility hosts sequentially;
 - run at least one real or Azurite-backed media upload and ImageSharp transformation;
 - run `dotnet list package --vulnerable --include-transitive`;
-- pack into a clean output directory and inspect the generated `.nuspec`, README, XML documentation, and assemblies.
+- run the package verifier and inspect the generated `.nuspec`, README, XML documentation, and assemblies.

@@ -30,6 +30,19 @@ If one section or one required key is missing, startup fails.
 - `ImageSharp.ContainerRootPath` is the complete ImageSharp cache prefix. Empty values default to `cache`.
 - `VirtualPath` controls URL path mapping used by the filesystem.
 
+## Startup Validation
+
+Configuration path:
+
+- `Umbraco:Storage:AzureBlob:Startup:Mode`
+
+Allowed values:
+
+- `CreateIfMissing` (default): calls `CreateIfNotExistsAsync` through each named provider client.
+- `ValidateOnly`: calls `ExistsAsync` and blocks startup when a container is absent; it does not create containers.
+
+An unsupported value blocks startup before Azure Storage is contacted. Both modes preserve the named provider client factory, credentials, endpoint, retry, and transport configuration. Azure authorization failures are propagated and are not reported as missing containers.
+
 ## ImageSharp Cache Retention
 
 Configuration path:
@@ -40,22 +53,30 @@ Available keys:
 
 - `Enabled` (bool, default `false`)
 - `NumberOfDays` (int, default `90`)
+- `MaxBlobsPerSweep` (int, default `10000`, clamped to `1`-`1000000`)
+- `SweepJitterSeconds` (int, default `300`, clamped to `0`-`3600`)
 - `TestModeEnable` (bool, default `false`)
 - `TestModeSweepSeconds` (int, default `30`)
 - `TestModeMaxAgeMinutes` (int, default `10`)
 
 The cleanup service enumerates only the effective ImageSharp cache prefix. It does not scan alternate or fallback roots.
 
+Before enumerating, an instance acquires a renewable 60-second Azure Blob lease on `<effective-cache-prefix>/.af-cache-retention.lock`. The lease is renewed every 30 seconds and released after the sweep. When another instance owns it, the local sweep is skipped. The coordination blob is never deleted by retention.
+
 Behavior:
 
 - normal mode:
   - cleanup active only when `Enabled=true`
   - max age set by `NumberOfDays`
-  - sweep interval fixed at 12 hours
+  - sweep interval fixed at 12 hours plus randomized `SweepJitterSeconds`
 - test mode (`TestModeEnable=true`):
   - cleanup forced active
   - max age set by `TestModeMaxAgeMinutes`
   - sweep interval set by `TestModeSweepSeconds`
+- both modes:
+  - stop each enumeration after `MaxBlobsPerSweep` entries
+  - continue after an individual blob deletion failure
+  - log scanned, deleted, failed, limit-reached, and duration metrics
 
 ## Recommended Topologies
 
@@ -92,6 +113,9 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
+        "Startup": {
+          "Mode": "CreateIfMissing"
+        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17-media"
@@ -113,6 +137,9 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
+        "Startup": {
+          "Mode": "ValidateOnly"
+        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17",
@@ -138,6 +165,9 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
   "Umbraco": {
     "Storage": {
       "AzureBlob": {
+        "Startup": {
+          "Mode": "CreateIfMissing"
+        },
         "Media": {
           "ConnectionString": "DefaultEndpointsProtocol=http;AccountName=azurite-storage;AccountKey=...;BlobEndpoint=http://127.0.0.1:10000/azurite-storage;",
           "ContainerName": "umbraco17-media",
@@ -155,6 +185,19 @@ For multi-tenant containers, use a tenant-specific complete cache root such as `
   }
 }
 ```
+
+## Passwordless Authentication
+
+The official storage provider accepts a Blob service URI in `ConnectionString` and supports a custom `BlobContainerClient` factory. The package startup and retention services reuse that factory.
+
+For an Azure-hosted application:
+
+1. Set `ConnectionString` in both named sections to `https://<account>.blob.core.windows.net`.
+2. Configure both named provider options with `TryCreateBlobContainerClientUsingUri` and `ManagedIdentityCredential`.
+3. Assign only the data-plane roles required by the selected behavior.
+4. Pre-provision containers and use `ValidateOnly` when the identity must not create containers.
+
+Use `DefaultAzureCredential` for local passwordless development when it matches the development environment. Prefer a specific `ManagedIdentityCredential` for production Azure hosting so unexpected developer credentials cannot be selected. See [Azure SDK authentication best practices](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/best-practices) and the [Azure Blob passwordless quickstart](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet).
 
 ## Shared Account Naming Convention
 

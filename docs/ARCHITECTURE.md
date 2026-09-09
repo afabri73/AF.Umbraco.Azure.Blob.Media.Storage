@@ -22,9 +22,11 @@ Compatibility validation hosts:
 - `AzureBlobComposer`
   - central composition entry point
 - `AzureBlobStartupConnectivityHostedService`
-  - startup config/connectivity/container checks
+  - startup config and container access checks through provider-configured clients
 - `AzureBlobCacheRetentionCleanupHostedService`
-  - scheduled retention cleanup for ImageSharp cache blobs
+  - bounded scheduled retention cleanup for ImageSharp cache blobs
+- `AzureBlobRetentionLeaseCoordinator`
+  - renewable Azure Blob lease for multi-instance cleanup coordination
 - `AzureBlobSmokeTestsMiddleware` (opt-in)
   - diagnostics endpoints for local and CI
 
@@ -41,16 +43,19 @@ At compose time:
 3. the named ImageSharp root is normalized, defaulting to `cache`
 4. ImageSharp cache is bound to the named filesystem without overriding its configured root
 5. smoke middleware is added only if `AF_SMOKE_TESTS=1`
-6. startup and retention hosted services are registered
+6. the retention lease coordinator and hosted services are registered
 
 ## Startup Flow
 
 1. Read `Media` and `ImageSharp` Azure Blob sections.
 2. Check required keys (`ConnectionString`, `ContainerName`).
-3. Verify account connectivity (`GetPropertiesAsync`).
-4. Ensure media/cache containers exist.
-   - create when missing
+3. Resolve both `BlobContainerClient` instances from the named provider options.
+4. Apply the configured startup mode.
+   - `CreateIfMissing`: create either container when absent.
+   - `ValidateOnly`: require both pre-provisioned containers without creating them.
 5. Continue boot only on success.
+
+The same client factories serve startup, filesystem, cache, and retention operations. Custom credentials, endpoints, transports, and retry policies therefore remain consistent across the package.
 
 ## Storage Layout Behavior
 
@@ -66,6 +71,8 @@ Supported topology:
 
 The effective ImageSharp root is resolved once from the named filesystem options. An empty root becomes `cache`; an explicit root is normalized and preserved. The retention service reads the same options and enumerates only that effective prefix.
 
+Retention uses `<effective-cache-prefix>/.af-cache-retention.lock` as a renewable 60-second lease blob. A competing instance skips its sweep when it cannot acquire the lease. Enumeration is capped by `MaxBlobsPerSweep`, schedules include configurable jitter, and structured completion logs expose scanned, deleted, failed, limit-reached, and duration values.
+
 ## Error Handling Model
 
 ### Startup
@@ -80,10 +87,11 @@ When `AF_SMOKE_TESTS=1` and the host environment is Development, middleware expo
 - liveness route (`/smoke/health`)
 - storage reachability route (`/smoke/debug-test`)
 - storage write/read route (`/smoke/media-upload`)
+- ImageSharp transformation and missing-media route (`/smoke/image-transform`)
 
 These routes are disabled by default.
 
-The upload route deletes its temporary test blob after the read-back check. Requests outside Development are delegated to the remaining pipeline even if the feature flag is set.
+The media route deletes its temporary test blob after overwrite/read-back checks. The image route deletes its temporary original after loopback transformation and missing-media checks; generated cache entries follow normal retention. Requests outside Development are delegated to the remaining pipeline even if the feature flag is set.
 
 ## Test Boundaries
 
@@ -92,5 +100,7 @@ The automated test project targets .NET 9 and .NET 10. It protects:
 - composer ordering relative to Umbraco ImageSharp
 - cache-root normalization and listing-prefix isolation
 - Development-only exposure of smoke endpoints
+- startup modes, provider-client reuse, and Azure error propagation
+- bounded and coordinated retention behavior
 
-Host projects provide compile-time compatibility coverage for Umbraco 15, 16, 17, and 18. Storage-backed smoke tests remain an explicit local or isolated-CI operation because they require Azure Storage or Azurite and an Umbraco database.
+Host projects provide compile-time compatibility coverage for Umbraco 15, 16, 17, and 18. CI also validates the packed artifact through minimal .NET 9 and .NET 10 consumers. Storage-backed smoke tests remain an explicit local or isolated-CI operation because they require Azure Storage or Azurite and an Umbraco database.

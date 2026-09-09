@@ -24,9 +24,9 @@ Primary runtime folders:
 - `Composers/`
   - package auto-composition entry point
 - `Bootstrap/`
-  - startup hosted service for fail-fast checks
+  - startup hosted service, cache-retention worker, and distributed lease coordinator
 - `Configuration/`
-  - shared normalization for the effective ImageSharp cache root
+  - shared normalization for the effective ImageSharp cache root and startup mode
 - `Middlewares/`
   - optional smoke test middleware
 - `Resources/`
@@ -41,7 +41,7 @@ Additional notes:
 
 - `src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/`
 
-The test project targets .NET 9 and .NET 10 and verifies cache-prefix isolation, composer ordering, and smoke-endpoint environment boundaries.
+The test project targets .NET 9 and .NET 10 and verifies cache-prefix isolation, composer ordering, smoke-endpoint environment boundaries, startup modes/error propagation, and coordinated bounded retention.
 
 ## Host Sample Projects
 
@@ -57,3 +57,7 @@ These projects are used for local testing and smoke checks across Umbraco majors
 - `scripts/run-host-smoke.sh`
 
 Automates host startup and smoke endpoint checks.
+
+- `scripts/verify-package.sh`
+
+Validates NuGet contents, dependency ranges, runtime types, and minimal consumer loading on .NET 9 and .NET 10.
