@@ -153,7 +153,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             string cachePrefix = AzureBlobCachePath.ToListingPrefix(settings.ContainerRootPath);
             string leaseBlobName = $"{cachePrefix}{LeaseBlobFileName}";
 
-            await using IAsyncDisposable? retentionLease = await leaseCoordinator
+            await using IAzureBlobRetentionLease? retentionLease = await leaseCoordinator
                 .TryAcquireAsync(containerClient, leaseBlobName, cancellationToken)
                 .ConfigureAwait(false);
             if (retentionLease is null)
@@ -162,12 +162,28 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 return;
             }
 
-            await SweepExpiredBlobsAsync(
-                containerClient,
-                settings,
-                cachePrefix,
-                leaseBlobName,
-                cancellationToken).ConfigureAwait(false);
+            using CancellationTokenSource sweepCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                retentionLease.LeaseLostToken);
+            try
+            {
+                await SweepExpiredBlobsAsync(
+                    containerClient,
+                    settings,
+                    cachePrefix,
+                    leaseBlobName,
+                    sweepCancellation.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (
+                retentionLease.LeaseLostToken.IsCancellationRequested &&
+                !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(
+                    "{LogPrefix} Azure Blob cache retention sweep stopped because the distributed lease was lost.",
+                    LogPrefix);
+                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(RetryOnError);
+                return;
+            }
 
             _nextRetentionSweepUtc = CalculateNextSweep(
                 DateTimeOffset.UtcNow,
@@ -209,6 +225,8 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
 
         await foreach (BlobItem blob in containerClient.GetBlobsAsync(prefix: cachePrefix, cancellationToken: cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (scannedCount >= settings.MaxBlobsPerSweep)
             {
                 scanLimitReached = true;

@@ -22,7 +22,7 @@ Grant the minimum permissions required by the enabled behavior:
 - `CreateIfMissing` startup mode may create configured containers;
 - media operations read, create, update, and delete blobs;
 - ImageSharp reads and writes transformed cache blobs;
-- cache retention lists and deletes blobs under the effective cache prefix and manages the renewable lease on `.af-cache-retention.lock`.
+- cache retention lists and deletes blobs under the effective cache prefix, manages the renewable lease on `.af-cache-retention.lock`, and stops the active sweep when lease renewal fails.
 
 If production identities must not create containers, provision containers before deployment and select `AFUABMS:Startup:Mode=ValidateOnly`. Scope role assignments to the required account or containers and review the permissions included by the selected Azure built-in role.
 

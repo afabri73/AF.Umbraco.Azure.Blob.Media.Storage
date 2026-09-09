@@ -57,7 +57,7 @@ Responsibilities:
 - applies randomized scheduling through `SweepJitterSeconds`
 - deletes expired cache blobs only under the effective ImageSharp `ContainerRootPath`
 - creates the client from the named provider options so configured client factories and retry policies are preserved
-- coordinates instances through a renewable lease blob and isolates individual deletion failures
+- coordinates instances through a renewable lease blob, cancels the active sweep when renewal fails, and isolates individual deletion failures
 - logs scanned, deleted, failed, limit-reached, and duration metrics
 
 Log prefix: `[AFUABMS]`

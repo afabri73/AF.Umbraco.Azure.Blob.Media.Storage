@@ -23,11 +23,25 @@ The current regression suite verifies:
 - Development-only exposure of diagnostic routes;
 - provider-client reuse and `CreateIfMissing`/`ValidateOnly` startup behavior;
 - missing-container and Azure `403` error propagation;
-- bounded retention sweeps, distributed-lease contention, lock exclusion, per-blob failure isolation, and cancellation.
+- bounded retention sweeps, distributed-lease contention and loss, lock exclusion, per-blob failure isolation, and cancellation;
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The suite currently runs 30 tests on each target framework.
+The storage-independent suite currently runs 31 tests on each target framework. One additional Azurite regression test is discovered but skipped unless its connection string is explicitly provided.
+
+## Azurite Lease Regression
+
+The opt-in integration test creates a uniquely named temporary container, acquires the retention lease, breaks it externally, waits for renewal failure, verifies that lease loss is signalled, and confirms safe reacquisition by another coordinator. The temporary container is deleted in a `finally` block.
+
+Provide an Azurite connection string and run the test on both target frameworks:
+
+```bash
+AFUABMS_AZURITE_CONNECTION_STRING="<azurite-connection-string>" \
+  dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj \
+  -c Release --filter "Category=Azurite"
+```
+
+Use only a local Azurite account intended for automated tests. The test creates and deletes containers whose names begin with `afuabms-it-`.
 
 ## Formatting
 

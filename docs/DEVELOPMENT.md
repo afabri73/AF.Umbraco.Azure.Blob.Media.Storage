@@ -19,6 +19,8 @@ dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --
 dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj -c Release
 ```
 
+Set `AFUABMS_AZURITE_CONNECTION_STRING` and filter on `Category=Azurite` to run the storage-backed forced lease-loss regression. The test uses and deletes a uniquely named `afuabms-it-*` container.
+
 ## Build Host Samples
 
 ```bash

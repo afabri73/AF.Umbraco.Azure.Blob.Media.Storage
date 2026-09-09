@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.8
+
+- Stopped active cache-retention sweeps when renewable lease ownership can no longer be guaranteed.
+- Added an opt-in Azurite regression test for forced lease loss and safe reacquisition.
+
 ## 1.0.7
 
 - Clarified that `VirtualPath` is optional for `Media` but required by the official JSON schema for the named `ImageSharp` filesystem.

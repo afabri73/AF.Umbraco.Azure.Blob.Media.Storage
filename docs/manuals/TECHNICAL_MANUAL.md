@@ -56,7 +56,7 @@ Startup uses the named provider clients. Managed Identity, custom endpoints, cli
 
 Retention is disabled by default. When enabled, it lists and deletes only blobs below the effective ImageSharp `ContainerRootPath`. Empty roots resolve to `cache`.
 
-In load-balanced deployments, instances coordinate through a renewable Azure Blob lease. Only the lease owner enumerates and deletes during a sweep. `MaxBlobsPerSweep` bounds storage work, `SweepJitterSeconds` spreads schedules, and completion logs report scanned, deleted, failed, limit-reached, and duration metrics.
+In load-balanced deployments, instances coordinate through a renewable Azure Blob lease. Only the lease owner enumerates and deletes during a sweep, and renewal failure cancels the active sweep before it can continue without guaranteed ownership. `MaxBlobsPerSweep` bounds storage work, `SweepJitterSeconds` spreads schedules, and completion logs report scanned, deleted, failed, limit-reached, and duration metrics.
 
 ## Deployment
 

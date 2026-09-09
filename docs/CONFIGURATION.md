@@ -80,7 +80,7 @@ The section and all its keys are optional. When the section is omitted, normal r
 
 The cleanup service enumerates only the effective ImageSharp cache prefix. It does not scan alternate or fallback roots.
 
-Before enumerating, an instance acquires a renewable 60-second Azure Blob lease on `<effective-cache-prefix>/.af-cache-retention.lock`. The lease is renewed every 30 seconds and released after the sweep. When another instance owns it, the local sweep is skipped. The coordination blob is never deleted by retention.
+Before enumerating, an instance acquires a renewable 60-second Azure Blob lease on `<effective-cache-prefix>/.af-cache-retention.lock`. The lease is renewed every 30 seconds and released after the sweep. When another instance owns it, the local sweep is skipped. If renewal fails, lease loss cancels the active sweep before further storage work is scheduled. The coordination blob is never deleted by retention.
 
 Behavior:
 

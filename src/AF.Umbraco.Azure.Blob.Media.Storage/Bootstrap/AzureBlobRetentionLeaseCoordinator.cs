@@ -20,10 +20,21 @@ internal interface IAzureBlobRetentionLeaseCoordinator
     /// <param name="leaseBlobName">The blob used to coordinate the sweep.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An asynchronous lease handle, or <see langword="null"/> when another instance owns the lease.</returns>
-    Task<IAsyncDisposable?> TryAcquireAsync(
+    Task<IAzureBlobRetentionLease?> TryAcquireAsync(
         BlobContainerClient containerClient,
         string leaseBlobName,
         CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Represents an acquired retention lease and signals when exclusive ownership can no longer be guaranteed.
+/// </summary>
+internal interface IAzureBlobRetentionLease : IAsyncDisposable
+{
+    /// <summary>
+    /// Gets a token that is cancelled when renewal fails and the active sweep must stop.
+    /// </summary>
+    CancellationToken LeaseLostToken { get; }
 }
 
 /// <summary>
@@ -38,7 +49,7 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
     private static readonly TimeSpan LeaseRenewInterval = TimeSpan.FromSeconds(30);
 
     /// <inheritdoc/>
-    public async Task<IAsyncDisposable?> TryAcquireAsync(
+    public async Task<IAzureBlobRetentionLease?> TryAcquireAsync(
         BlobContainerClient containerClient,
         string leaseBlobName,
         CancellationToken cancellationToken)
@@ -72,10 +83,11 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
         }
     }
 
-    private sealed class RenewableBlobLease : IAsyncDisposable
+    private sealed class RenewableBlobLease : IAzureBlobRetentionLease
     {
         private readonly BlobLeaseClient _leaseClient;
         private readonly ILogger _logger;
+        private readonly CancellationTokenSource _leaseLostCancellation = new();
         private readonly CancellationTokenSource _renewalCancellation = new();
         private readonly Task _renewalTask;
 
@@ -85,6 +97,8 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
             _logger = logger;
             _renewalTask = RenewUntilReleasedAsync(_renewalCancellation.Token);
         }
+
+        public CancellationToken LeaseLostToken => _leaseLostCancellation.Token;
 
         public async ValueTask DisposeAsync()
         {
@@ -101,17 +115,24 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
 
             try
             {
-                await _leaseClient.ReleaseAsync(cancellationToken: CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (RequestFailedException ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "{LogPrefix} Unable to release the cache-retention lease. The finite lease will expire automatically.",
-                    LogPrefix);
+                if (!_leaseLostCancellation.IsCancellationRequested)
+                {
+                    try
+                    {
+                        await _leaseClient.ReleaseAsync(cancellationToken: CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (RequestFailedException ex)
+                    {
+                        _logger.LogWarning(
+                            ex,
+                            "{LogPrefix} Unable to release the cache-retention lease. The finite lease will expire automatically.",
+                            LogPrefix);
+                    }
+                }
             }
             finally
             {
+                _leaseLostCancellation.Dispose();
                 _renewalCancellation.Dispose();
             }
         }
@@ -130,12 +151,14 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
                 {
                     throw;
                 }
-                catch (RequestFailedException ex)
+                catch (Exception ex)
                 {
                     _logger.LogWarning(
                         ex,
-                        "{LogPrefix} Unable to renew the cache-retention lease. Concurrent cleanup is possible if the sweep exceeds the remaining lease duration.",
+                        "{LogPrefix} Unable to renew the cache-retention lease. Exclusive ownership can no longer be guaranteed and the active sweep will be cancelled.",
                         LogPrefix);
+                    await _leaseLostCancellation.CancelAsync().ConfigureAwait(false);
+                    return;
                 }
             }
         }

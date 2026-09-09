@@ -53,6 +53,8 @@ dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.
 dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --no-restore
 ```
 
+Set `AFUABMS_AZURITE_CONNECTION_STRING` and run the `Category=Azurite` test filter to execute the storage-backed lease-loss regression. See [Testing](docs/TESTING.md) for the command and safety notes.
+
 Generate a local NuGet package only when release metadata is ready:
 
 ```bash
@@ -127,7 +129,7 @@ Behavior:
 - normal mode: deletes cache blobs older than `NumberOfDays` every 12 hours, plus randomized jitter
 - test mode: sweep/max-age controlled by `TestModeSweepSeconds` / `TestModeMaxAgeMinutes`
 
-Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob. Each sweep is bounded by `MaxBlobsPerSweep` and logs scanned, deleted, failed, limit, and duration values.
+Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob, and the active sweep stops if lease renewal fails. Each sweep is bounded by `MaxBlobsPerSweep` and logs scanned, deleted, failed, limit, and duration values.
 
 ## Storage Layout
 

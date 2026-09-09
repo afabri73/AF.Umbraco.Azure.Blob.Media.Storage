@@ -161,6 +161,40 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
             () => service.CleanupExpiredCacheIfNeededAsync(settings, cancellation.Token));
     }
 
+    /// <summary>
+    /// Verifies that losing the distributed lease cancels an active deletion without stopping the host.
+    /// </summary>
+    [Fact]
+    public async Task CleanupExpiredCacheIfNeededAsync_LeaseLost_StopsActiveSweep()
+    {
+        RecordingBlobContainerClient containerClient = new(
+        [
+            CreateBlob("cache/expired.jpg", DateTimeOffset.UtcNow.AddDays(-10))
+        ])
+        {
+            PauseDeletionUntilCancelled = true
+        };
+        RecordingLeaseCoordinator leaseCoordinator = new();
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(containerClient, leaseCoordinator);
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = new(
+            Enabled: true,
+            ContainerName: "cache-container",
+            ContainerRootPath: "cache",
+            MaxAge: TimeSpan.FromDays(1),
+            SweepInterval: TimeSpan.FromHours(12),
+            MaxBlobsPerSweep: 100,
+            SweepJitterSeconds: 0);
+
+        Task cleanup = service.CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+        await containerClient.DeletionStarted.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await leaseCoordinator.LeaseHandle.SignalLeaseLostAsync();
+        await cleanup.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(containerClient.DeletedBlobNames);
+        Assert.True(leaseCoordinator.LeaseHandle.IsDisposed);
+    }
+
     private static AzureBlobCacheRetentionCleanupHostedService CreateService(
         RecordingBlobContainerClient containerClient,
         IAzureBlobRetentionLeaseCoordinator leaseCoordinator,
@@ -194,11 +228,17 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
 
     private sealed class RecordingBlobContainerClient(IReadOnlyList<BlobItem> blobs) : BlobContainerClient
     {
+        private readonly TaskCompletionSource _deletionStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public HashSet<string> FailingBlobNames { get; } = new(StringComparer.Ordinal);
 
         public List<string> DeletedBlobNames { get; } = [];
 
         public int GetBlobsCallCount { get; private set; }
+
+        public bool PauseDeletionUntilCancelled { get; init; }
+
+        public Task DeletionStarted => _deletionStarted.Task;
 
         public string? RequestedPrefix { get; private set; }
 
@@ -214,20 +254,26 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
             return AsyncPageable<BlobItem>.FromPages([page]);
         }
 
-        public override Task<Response<bool>> DeleteBlobIfExistsAsync(
+        public override async Task<Response<bool>> DeleteBlobIfExistsAsync(
             string blobName,
             DeleteSnapshotsOption snapshotsOption = DeleteSnapshotsOption.None,
             BlobRequestConditions? conditions = null,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            _deletionStarted.TrySetResult();
+            if (PauseDeletionUntilCancelled)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
             if (FailingBlobNames.Contains(blobName))
             {
                 throw new RequestFailedException(403, "Forbidden", "AuthorizationPermissionMismatch", null);
             }
 
             DeletedBlobNames.Add(blobName);
-            return Task.FromResult(Response.FromValue(true, new TestResponse(202)));
+            return Response.FromValue(true, new TestResponse(202));
         }
     }
 
@@ -235,28 +281,35 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
     {
         public bool LeaseAvailable { get; init; } = true;
 
-        public RecordingAsyncDisposable LeaseHandle { get; } = new();
+        public RecordingRetentionLease LeaseHandle { get; } = new();
 
         public string? RequestedLeaseBlobName { get; private set; }
 
-        public Task<IAsyncDisposable?> TryAcquireAsync(
+        public Task<IAzureBlobRetentionLease?> TryAcquireAsync(
             BlobContainerClient containerClient,
             string leaseBlobName,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             RequestedLeaseBlobName = leaseBlobName;
-            return Task.FromResult<IAsyncDisposable?>(LeaseAvailable ? LeaseHandle : null);
+            return Task.FromResult<IAzureBlobRetentionLease?>(LeaseAvailable ? LeaseHandle : null);
         }
     }
 
-    private sealed class RecordingAsyncDisposable : IAsyncDisposable
+    private sealed class RecordingRetentionLease : IAzureBlobRetentionLease
     {
+        private readonly CancellationTokenSource _leaseLostCancellation = new();
+
         public bool IsDisposed { get; private set; }
+
+        public CancellationToken LeaseLostToken => _leaseLostCancellation.Token;
+
+        public Task SignalLeaseLostAsync() => _leaseLostCancellation.CancelAsync();
 
         public ValueTask DisposeAsync()
         {
             IsDisposed = true;
+            _leaseLostCancellation.Dispose();
             return ValueTask.CompletedTask;
         }
     }
