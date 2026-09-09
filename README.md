@@ -41,7 +41,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.12
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.13
 ```
 
 ## Build and Test
@@ -117,7 +117,7 @@ The `CacheRetention` section and every key below are optional. Omitting the enti
 | Key | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `Enabled` | No | `false` | Enables normal retention cleanup. |
-| `NumberOfDays` | No | `90` | Maximum cache age in normal mode. |
+| `NumberOfDays` | No | `90` | Maximum cache age in normal mode. Clamped to `1`-`36500` days. |
 | `MaxBlobsPerSweep` | No | `10000` | Clamped to `1`-`1000000`. |
 | `SweepJitterSeconds` | No | `300` | Clamped to `0`-`3600`. |
 | `TestModeEnable` | No | `false` | Enables the test-mode schedule and maximum age. |

@@ -71,7 +71,7 @@ The section and all its keys are optional. When the section is omitted, normal r
 | Key | Required | Default | Validation |
 | --- | --- | --- | --- |
 | `Enabled` | No | `false` | Boolean. |
-| `NumberOfDays` | No | `90` | Minimum effective value: `1`. |
+| `NumberOfDays` | No | `90` | Clamped to `1`-`36500` days (100 years). |
 | `MaxBlobsPerSweep` | No | `10000` | Clamped to `1`-`1000000`. |
 | `SweepJitterSeconds` | No | `300` | Clamped to `0`-`3600`. |
 | `TestModeEnable` | No | `false` | Boolean. |
@@ -86,7 +86,7 @@ Behavior:
 
 - normal mode:
   - cleanup active only when `Enabled=true`
-  - max age set by `NumberOfDays`
+  - max age set by `NumberOfDays`, clamped to `1`-`36500` days
   - sweep interval fixed at 12 hours plus randomized `SweepJitterSeconds`
 - test mode (`TestModeEnable=true`):
   - cleanup forced active

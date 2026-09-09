@@ -33,6 +33,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     private const string LeaseBlobFileName = ".af-cache-retention.lock";
     private const int DefaultMaxBlobsPerSweep = 10_000;
     private const int MaximumAllowedBlobsPerSweep = 1_000_000;
+    internal const int MaximumRetentionDays = 36_500;
     private const int DefaultSweepJitterSeconds = 300;
     private const int MaximumSweepJitterSeconds = 3_600;
     private static readonly TimeSpan DefaultDisabledPoll = TimeSpan.FromMinutes(5);
@@ -109,13 +110,16 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         }
 
         bool enabled = retentionSection.GetValue<bool?>("Enabled") ?? false;
-        int numberOfDays = retentionSection.GetValue<int?>("NumberOfDays") ?? 90;
+        int numberOfDays = Math.Clamp(
+            retentionSection.GetValue<int?>("NumberOfDays") ?? 90,
+            1,
+            MaximumRetentionDays);
 
         return new CacheRetentionRuntimeSettings(
             Enabled: enabled,
             ContainerName: containerName,
             ContainerRootPath: containerRootPath,
-            MaxAge: TimeSpan.FromDays(Math.Max(1, numberOfDays)),
+            MaxAge: TimeSpan.FromDays(numberOfDays),
             SweepInterval: TimeSpan.FromHours(12),
             MaxBlobsPerSweep: maxBlobsPerSweep,
             SweepJitterSeconds: sweepJitterSeconds);

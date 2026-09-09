@@ -51,7 +51,7 @@ Background cleanup service for ImageSharp cache retention.
 Responsibilities:
 
 - reads `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`
-- applies normal mode retention (`Enabled`, `NumberOfDays`)
+- applies normal mode retention (`Enabled`, `NumberOfDays`) with the age clamped to `1`-`36500` days
 - applies test mode retention (`TestModeEnable`, `TestModeSweepSeconds`, `TestModeMaxAgeMinutes`)
 - bounds each sweep through `MaxBlobsPerSweep`
 - applies randomized scheduling through `SweepJitterSeconds`

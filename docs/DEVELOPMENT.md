@@ -120,7 +120,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current validated release version is `1.0.12`. Use the exact generated package version when running the verifier.
+The current validated release version is `1.0.13`. Use the exact generated package version when running the verifier.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

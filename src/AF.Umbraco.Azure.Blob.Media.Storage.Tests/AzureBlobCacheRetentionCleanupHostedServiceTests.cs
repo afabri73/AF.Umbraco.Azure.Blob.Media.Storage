@@ -28,6 +28,7 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
             new Dictionary<string, string?>
             {
                 ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:Enabled"] = "true",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:NumberOfDays"] = int.MinValue.ToString(),
                 ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:MaxBlobsPerSweep"] = "0",
                 ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:SweepJitterSeconds"] = "99999"
             });
@@ -35,9 +36,37 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
         AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = service.ResolveSettings();
 
         Assert.True(settings.Enabled);
+        Assert.Equal(TimeSpan.FromDays(1), settings.MaxAge);
         Assert.Equal(1, settings.MaxBlobsPerSweep);
         Assert.Equal(3600, settings.SweepJitterSeconds);
         Assert.Equal("cache", settings.ContainerRootPath);
+    }
+
+    /// <summary>
+    /// Verifies that the largest integer retention age is safe in both enabled and disabled modes.
+    /// </summary>
+    /// <param name="enabled">Whether normal retention cleanup is enabled.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResolveSettings_MaximumNumberOfDays_ClampsWithoutOverflow(bool enabled)
+    {
+        RecordingBlobContainerClient containerClient = new([]);
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            containerClient,
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:Enabled"] = enabled.ToString(),
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:NumberOfDays"] = int.MaxValue.ToString()
+            });
+
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = service.ResolveSettings();
+
+        Assert.Equal(enabled, settings.Enabled);
+        Assert.Equal(
+            TimeSpan.FromDays(AzureBlobCacheRetentionCleanupHostedService.MaximumRetentionDays),
+            settings.MaxAge);
     }
 
     /// <summary>

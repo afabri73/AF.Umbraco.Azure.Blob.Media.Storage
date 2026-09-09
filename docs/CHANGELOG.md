@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.13
+
+- Clamped normal cache-retention age to `1`-`36500` days before converting it to a runtime interval.
+- Prevented extreme `NumberOfDays` values from overflowing and terminating the background cleanup service, including when normal retention is disabled.
+- Added regression coverage for the maximum integer retention age in enabled and disabled modes.
+
 ## 1.0.12
 
 - Handled expected coordination-blob contention by Azure service error code, including `BlobAlreadyExists`, `LeaseIdMissing`, and `LeaseAlreadyPresent` responses.

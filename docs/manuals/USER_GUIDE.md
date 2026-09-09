@@ -7,7 +7,7 @@ This guide is for Umbraco developers and operators who install and configure the
 ## Install
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.12
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.13
 ```
 
 No additional package call is required in `Program.cs`; Umbraco discovers the package composer automatically.
@@ -37,7 +37,7 @@ See [Configuration](../CONFIGURATION.md) for complete examples.
 
 ## Enable Retention
 
-Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again. In multi-instance deployments, a renewable lease allows only one instance to sweep a cache root at a time.
+Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again. `NumberOfDays` is clamped to `1`-`36500` days. In multi-instance deployments, a renewable lease allows only one instance to sweep a cache root at a time.
 
 ## Common Problems
 
