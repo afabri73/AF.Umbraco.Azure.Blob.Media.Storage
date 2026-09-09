@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.9
+
+- Restored the original public `AzureBlobSmokeTestsMiddleware` constructor signature for binary compatibility.
+
 ## 1.0.8
 
 - Stopped active cache-retention sweeps when renewable lease ownership can no longer be guaranteed.

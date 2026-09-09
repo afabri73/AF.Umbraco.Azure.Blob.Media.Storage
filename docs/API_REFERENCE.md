@@ -66,6 +66,11 @@ Log prefix: `[AFUABMS]`
 
 Registered only when `AF_SMOKE_TESTS=1` and serves routes only in the Development environment.
 
+Public constructors:
+
+- `(IAzureBlobFileSystemProvider, ILogger<AzureBlobSmokeTestsMiddleware>)` remains available for binary compatibility and resolves newer request-scoped dependencies from `HttpContext.RequestServices`
+- `(IAzureBlobFileSystemProvider, IHostEnvironment, IHttpClientFactory, ILogger<AzureBlobSmokeTestsMiddleware>)` is the constructor selected by dependency injection
+
 Endpoints:
 
 - `GET /smoke/health`

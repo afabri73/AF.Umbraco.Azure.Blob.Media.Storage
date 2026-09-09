@@ -4,8 +4,10 @@ using System.Text;
 using AF.Umbraco.Azure.Blob.Media.Storage.Middlewares;
 using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
@@ -16,6 +18,51 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Tests;
 /// </summary>
 public sealed class AzureBlobSmokeTestsMiddlewareTests
 {
+    /// <summary>
+    /// Verifies that assemblies compiled against the original public constructor can still resolve its exact signature.
+    /// </summary>
+    [Fact]
+    public void PublicApi_LegacyTwoParameterConstructor_RemainsAvailable()
+    {
+        Type middlewareType = typeof(AzureBlobSmokeTestsMiddleware);
+
+        var constructor = middlewareType.GetConstructor(
+        [
+            typeof(IAzureBlobFileSystemProvider),
+            typeof(ILogger<AzureBlobSmokeTestsMiddleware>)
+        ]);
+
+        Assert.NotNull(constructor);
+        Assert.True(constructor.IsPublic);
+    }
+
+    /// <summary>
+    /// Verifies that the compatibility constructor resolves its new dependencies from the active request.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_LegacyConstructor_ResolvesEnvironmentFromRequestServices()
+    {
+        AzureBlobSmokeTestsMiddleware middleware = new(
+            new GuardAzureBlobFileSystemProvider(),
+            NullLogger<AzureBlobSmokeTestsMiddleware>.Instance);
+        using ServiceProvider requestServices = new ServiceCollection()
+            .AddSingleton<IHostEnvironment>(new TestHostEnvironment(Environments.Development))
+            .BuildServiceProvider();
+        DefaultHttpContext context = new()
+        {
+            RequestServices = requestServices
+        };
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/smoke/health";
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, _ => Task.CompletedTask);
+
+        context.Response.Body.Position = 0;
+        using StreamReader reader = new(context.Response.Body, Encoding.UTF8);
+        Assert.Equal("{\"status\":\"ok\"}", await reader.ReadToEndAsync());
+    }
+
     /// <summary>
     /// Verifies that smoke routes remain unavailable outside the Development environment.
     /// </summary>

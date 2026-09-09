@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Umbraco.StorageProviders.AzureBlob.IO;
@@ -15,19 +16,54 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
     /// Exposes opt-in diagnostic endpoints for liveness and basic media storage I/O checks.
     /// Active only in the Development environment when registered by the composer with <c>AF_SMOKE_TESTS=1</c>.
     /// </summary>
-    /// <param name="fileSystemProvider">The provider used to resolve the configured media filesystem.</param>
-    /// <param name="hostEnvironment">The host environment used to prevent diagnostics from running outside Development.</param>
-    /// <param name="httpClientFactory">The factory used for loopback ImageSharp pipeline requests.</param>
-    /// <param name="logger">The structured logger for smoke-test failures and cleanup warnings.</param>
-    public class AzureBlobSmokeTestsMiddleware(
-        IAzureBlobFileSystemProvider fileSystemProvider,
-        IHostEnvironment hostEnvironment,
-        IHttpClientFactory httpClientFactory,
-        ILogger<AzureBlobSmokeTestsMiddleware> logger) : IMiddleware
+    public class AzureBlobSmokeTestsMiddleware : IMiddleware
     {
         private const string LogPrefix = "[AFUABMS]";
         private const string SmokeHttpClientName = "AFUABMS-Smoke";
         private const string SmokePngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        private readonly IAzureBlobFileSystemProvider _fileSystemProvider;
+        private readonly IHostEnvironment? _hostEnvironment;
+        private readonly IHttpClientFactory? _httpClientFactory;
+        private readonly ILogger<AzureBlobSmokeTestsMiddleware> _logger;
+
+        /// <summary>
+        /// Initializes the middleware with the original public constructor contract.
+        /// Environment and HTTP client services are resolved from the active request when required.
+        /// </summary>
+        /// <param name="fileSystemProvider">The provider used to resolve the configured media filesystem.</param>
+        /// <param name="logger">The structured logger for smoke-test failures and cleanup warnings.</param>
+        public AzureBlobSmokeTestsMiddleware(
+            IAzureBlobFileSystemProvider fileSystemProvider,
+            ILogger<AzureBlobSmokeTestsMiddleware> logger)
+        {
+            ArgumentNullException.ThrowIfNull(fileSystemProvider);
+            ArgumentNullException.ThrowIfNull(logger);
+
+            _fileSystemProvider = fileSystemProvider;
+            _logger = logger;
+        }
+
+        /// <summary>
+        /// Initializes the middleware with services used for environment isolation and loopback ImageSharp requests.
+        /// </summary>
+        /// <param name="fileSystemProvider">The provider used to resolve the configured media filesystem.</param>
+        /// <param name="hostEnvironment">The host environment used to prevent diagnostics from running outside Development.</param>
+        /// <param name="httpClientFactory">The factory used for loopback ImageSharp pipeline requests.</param>
+        /// <param name="logger">The structured logger for smoke-test failures and cleanup warnings.</param>
+        [ActivatorUtilitiesConstructor]
+        public AzureBlobSmokeTestsMiddleware(
+            IAzureBlobFileSystemProvider fileSystemProvider,
+            IHostEnvironment hostEnvironment,
+            IHttpClientFactory httpClientFactory,
+            ILogger<AzureBlobSmokeTestsMiddleware> logger)
+            : this(fileSystemProvider, logger)
+        {
+            ArgumentNullException.ThrowIfNull(hostEnvironment);
+            ArgumentNullException.ThrowIfNull(httpClientFactory);
+
+            _hostEnvironment = hostEnvironment;
+            _httpClientFactory = httpClientFactory;
+        }
 
         /// <summary>
         /// Handles smoke endpoints and delegates non-smoke requests to the next middleware.
@@ -37,7 +73,9 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
         /// <returns>A task that completes after the smoke route or remaining pipeline has finished.</returns>
         public async Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
-            if (!hostEnvironment.IsDevelopment())
+            IHostEnvironment? hostEnvironment = _hostEnvironment ??
+                context.RequestServices.GetService<IHostEnvironment>();
+            if (hostEnvironment?.IsDevelopment() != true)
             {
                 await next(context);
                 return;
@@ -54,7 +92,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
             {
                 try
                 {
-                    IAzureBlobFileSystem fileSystem = fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
+                    IAzureBlobFileSystem fileSystem = _fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
                     string path = $"/smoke/debug/{Guid.NewGuid():N}.txt";
                     bool existsBefore = fileSystem.FileExists(path);
 
@@ -64,7 +102,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError(ex, "{LogPrefix} Smoke debug test failed.", LogPrefix);
+                    _logger.LogError(ex, "{LogPrefix} Smoke debug test failed.", LogPrefix);
                     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                     await context.Response.WriteAsync("Smoke debug test failed.");
                     return;
@@ -79,7 +117,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
 
                 try
                 {
-                    fileSystem = fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
+                    fileSystem = _fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
                     path = $"/smoke/{Guid.NewGuid():N}.txt";
 
                     using var initialPayload = new MemoryStream(Encoding.UTF8.GetBytes("smoke-upload"));
@@ -106,7 +144,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError(ex, "{LogPrefix} Smoke test media upload failed.", LogPrefix);
+                    _logger.LogError(ex, "{LogPrefix} Smoke test media upload failed.", LogPrefix);
                     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                     await context.Response.WriteAsync("Smoke test media upload failed.");
                     return;
@@ -121,7 +159,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                         }
                         catch (Exception ex)
                         {
-                            logger.LogWarning(
+                            _logger.LogWarning(
                                 ex,
                                 "{LogPrefix} Unable to remove smoke-test media file '{Path}'.",
                                 LogPrefix,
@@ -155,7 +193,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
 
             try
             {
-                fileSystem = fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
+                fileSystem = _fileSystemProvider.GetFileSystem(AzureBlobFileSystemOptions.MediaFileSystemName);
                 imagePath = $"/smoke/{Guid.NewGuid():N}.png";
                 using var payload = new MemoryStream(Convert.FromBase64String(SmokePngBase64));
                 fileSystem.AddFile(imagePath, payload, true);
@@ -169,6 +207,8 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                     "width=1&height=1&mode=crop",
                     "width=1&v=smoke"
                 ];
+                IHttpClientFactory httpClientFactory = _httpClientFactory ??
+                    context.RequestServices.GetRequiredService<IHttpClientFactory>();
                 HttpClient httpClient = httpClientFactory.CreateClient(SmokeHttpClientName);
 
                 foreach (string query in transformationQueries)
@@ -212,7 +252,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "{LogPrefix} Image transformation smoke test failed.", LogPrefix);
+                _logger.LogError(ex, "{LogPrefix} Image transformation smoke test failed.", LogPrefix);
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 await context.Response.WriteAsync("Image transformation smoke test failed.");
             }
@@ -226,7 +266,7 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
                     }
                     catch (Exception ex)
                     {
-                        logger.LogWarning(
+                        _logger.LogWarning(
                             ex,
                             "{LogPrefix} Unable to remove smoke-test image '{Path}'.",
                             LogPrefix,
