@@ -7,7 +7,7 @@ This guide is for Umbraco developers and operators who install and configure the
 ## Install
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.10
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.11
 ```
 
 No additional package call is required in `Program.cs`; Umbraco discovers the package composer automatically.
@@ -22,6 +22,8 @@ Configure both:
 Each section requires a connection string and container name. The named `ImageSharp` filesystem also requires `VirtualPath`. Separate media and cache containers are recommended. If one container is shared, configure distinct roots.
 
 The default startup mode creates missing containers. Use `AFUABMS:Startup:Mode=ValidateOnly` when containers are pre-provisioned and the application must not create them.
+
+For passwordless Azure hosting, add `Azure.Identity` to the host, use the Blob service URI instead of a secret-bearing connection string, and configure the provider clients with an explicit `ManagedIdentityCredential`. Grant `Storage Blob Data Contributor` at the narrowest practical scope for normal media and cache operation. Operators can use the isolated procedure in [Testing](../TESTING.md) to verify the deployed identity, RBAC, and `ValidateOnly` behavior before production rollout.
 
 See [Configuration](../CONFIGURATION.md) for complete examples.
 

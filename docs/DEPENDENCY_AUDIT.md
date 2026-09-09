@@ -23,6 +23,8 @@ The package project compiles against the lowest supported Umbraco dependency bou
 
 These packages are resolved through the supported Umbraco 15 dependency graph; they are not direct implementation dependencies added by this package. Suppressing the audit output or forcing unrelated transitive versions would hide compatibility risk, so neither is applied.
 
+`Azure.Identity` 1.21.0 is referenced only by the test project for the opt-in Managed Identity integration test. The current NuGet audit reports no advisory for that direct test dependency.
+
 ## Compatibility Hosts
 
 The host projects use the latest stable patch available for each supported Umbraco major at the audit date:

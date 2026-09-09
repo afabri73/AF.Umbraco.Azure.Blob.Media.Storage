@@ -24,7 +24,9 @@ Grant the minimum permissions required by the enabled behavior:
 - ImageSharp reads and writes transformed cache blobs;
 - cache retention lists and deletes blobs under the effective cache prefix, manages the renewable lease on `.af-cache-retention.lock`, and stops the active sweep when lease renewal fails.
 
-If production identities must not create containers, provision containers before deployment and select `AFUABMS:Startup:Mode=ValidateOnly`. Scope role assignments to the required account or containers and review the permissions included by the selected Azure built-in role.
+If production identities must not create containers, provision containers before deployment and select `AFUABMS:Startup:Mode=ValidateOnly`. `Storage Blob Data Reader` is sufficient only for the startup existence check; normal media, ImageSharp cache, and retention behavior requires data-plane write and delete operations. Grant `Storage Blob Data Contributor` at the narrowest practical account or container scope for the complete package workflow, unless a stricter custom role has been validated operation by operation.
+
+The opt-in Azure integration test documented in [Testing](TESTING.md) uses only `ManagedIdentityCredential`, never creates containers, and verifies upload, download, lease, and delete access with uniquely named temporary blobs. Run it against dedicated non-production containers.
 
 See [Authorize access to blobs using Microsoft Entra ID](https://learn.microsoft.com/en-us/azure/storage/blobs/authorize-access-azure-active-directory) and [Azure roles for Blob Storage](https://learn.microsoft.com/en-us/azure/storage/blobs/assign-azure-role-data-access).
 

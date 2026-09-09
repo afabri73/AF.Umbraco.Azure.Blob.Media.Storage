@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.0.11
+
+- Added an opt-in Azure integration test that authenticates exclusively with Managed Identity.
+- Added live RBAC verification for blob upload, download, lease, and delete operations in both pre-provisioned containers.
+- Added a live regression check proving that `ValidateOnly` rejects a missing container without creating it.
+- Documented the Azure-hosted verification procedure, required role assignment, test isolation, and cleanup behavior.
+
 ## 1.0.10
 
 - Corrected and aligned the package release version across the changelog, documentation, and NuGet metadata.

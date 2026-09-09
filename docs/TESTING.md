@@ -27,7 +27,7 @@ The current regression suite verifies:
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The storage-independent suite currently runs 31 tests on each target framework. One additional Azurite regression test is discovered but skipped unless its connection string is explicitly provided.
+The storage-independent suite currently runs 33 tests on each target framework. One additional Azurite regression test and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
 
 ## Azurite Lease Regression
 
@@ -42,6 +42,29 @@ AFUABMS_AZURITE_CONNECTION_STRING="<azurite-connection-string>" \
 ```
 
 Use only a local Azurite account intended for automated tests. The test creates and deletes containers whose names begin with `afuabms-it-`.
+
+## Azure Managed Identity, RBAC, and ValidateOnly Verification
+
+Run the opt-in Azure integration test from an Azure compute resource with Managed Identity enabled. Use pre-provisioned, non-production containers dedicated to verification. Assign `Storage Blob Data Contributor` to the identity at the narrowest practical scope for both containers and allow time for the role assignment to propagate.
+
+```bash
+AFUABMS_AZURE_BLOB_SERVICE_URI="https://<account>.blob.core.windows.net" \
+AFUABMS_AZURE_MEDIA_CONTAINER="<verification-media-container>" \
+AFUABMS_AZURE_CACHE_CONTAINER="<verification-cache-container>" \
+  dotnet test src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj \
+  -c Release --filter "Category=AzureManagedIdentity"
+```
+
+For a user-assigned identity, also set `AFUABMS_AZURE_MANAGED_IDENTITY_CLIENT_ID` to its client ID. When that variable is omitted, the test selects the system-assigned identity. No connection string, account key, shared access signature, Azure CLI credential, or developer credential is accepted by this test.
+
+The test performs these checks against both configured containers:
+
+- authenticates with `ManagedIdentityCredential` and runs the package startup service in `ValidateOnly` mode;
+- verifies a deliberately absent, uniquely named container is rejected and remains absent;
+- uploads, downloads, leases, and deletes a uniquely named blob under `afuabms-verification/`;
+- deletes each probe blob in a `finally` block and never creates or deletes a container.
+
+An Azure `401` indicates an identity configuration problem. A `403` normally indicates that the data-plane role is missing, scoped incorrectly, or has not propagated. A missing configured container causes the expected `ValidateOnly` startup failure.
 
 ## Formatting
 
@@ -87,5 +110,6 @@ Before publishing:
 - run unit tests on both target frameworks;
 - build all compatibility hosts sequentially;
 - run at least one real or Azurite-backed media upload and ImageSharp transformation;
+- run the Managed Identity integration test from the target Azure hosting environment when passwordless authentication is part of the release;
 - run `dotnet list package --vulnerable --include-transitive`;
 - run the package verifier and inspect the generated `.nuspec`, README, XML documentation, and assemblies.

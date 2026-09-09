@@ -220,10 +220,10 @@ For an Azure-hosted application:
 
 1. Set `ConnectionString` in both named sections to `https://<account>.blob.core.windows.net`.
 2. Configure both named provider options with `TryCreateBlobContainerClientUsingUri` and `ManagedIdentityCredential`.
-3. Assign only the data-plane roles required by the selected behavior.
+3. Assign `Storage Blob Data Contributor` at the narrowest practical scope when the application uses the complete media, ImageSharp cache, and retention workflow.
 4. Pre-provision containers and use `ValidateOnly` when the identity must not create containers.
 
-Use `DefaultAzureCredential` for local passwordless development when it matches the development environment. Prefer a specific `ManagedIdentityCredential` for production Azure hosting so unexpected developer credentials cannot be selected. See [Azure SDK authentication best practices](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/best-practices) and the [Azure Blob passwordless quickstart](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet).
+`Storage Blob Data Reader` covers the `ValidateOnly` existence check but does not cover the package's runtime writes, deletes, or retention lease. Use `DefaultAzureCredential` for local passwordless development when it matches the development environment. Prefer a specific `ManagedIdentityCredential` for production Azure hosting so unexpected developer credentials cannot be selected. Validate the deployed identity and role assignment with the opt-in procedure in [Testing](TESTING.md). See [Azure SDK authentication best practices](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/best-practices) and the [Azure Blob passwordless quickstart](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet).
 
 ## Shared Account Naming Convention
 

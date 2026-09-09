@@ -41,7 +41,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.10
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.11
 ```
 
 ## Build and Test
@@ -188,7 +188,7 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
 
 ## Managed Identity
 
-For passwordless Azure deployments, set each `ConnectionString` value to the Blob service URI, for example `https://myaccount.blob.core.windows.net`, and configure the official provider client factory with an Azure Identity credential:
+For passwordless Azure deployments, add the `Azure.Identity` package to the Umbraco host, set each `ConnectionString` value to the Blob service URI, for example `https://myaccount.blob.core.windows.net`, and configure the official provider client factory with an Azure Identity credential:
 
 ```csharp
 using Azure.Identity;
@@ -198,14 +198,14 @@ using Umbraco.StorageProviders.AzureBlob.IO;
 
 builder.Services.PostConfigure<AzureBlobFileSystemOptions>("Media", options =>
     options.TryCreateBlobContainerClientUsingUri(uri =>
-        new BlobContainerClient(uri, new ManagedIdentityCredential())));
+        new BlobContainerClient(uri, new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned))));
 
 builder.Services.PostConfigure<AzureBlobFileSystemOptions>("ImageSharp", options =>
     options.TryCreateBlobContainerClientUsingUri(uri =>
-        new BlobContainerClient(uri, new ManagedIdentityCredential())));
+        new BlobContainerClient(uri, new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned))));
 ```
 
-Use `DefaultAzureCredential` for local passwordless development when appropriate, and prefer an explicit `ManagedIdentityCredential` in Azure production environments. Pre-provision containers and select `ValidateOnly` when the application identity must not create containers. See the [Azure SDK authentication guidance](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/best-practices).
+Use `DefaultAzureCredential` for local passwordless development when appropriate, and prefer an explicit `ManagedIdentityCredential` in Azure production environments. For a user-assigned identity, use `ManagedIdentityId.FromUserAssignedClientId(clientId)`. Pre-provision containers, grant `Storage Blob Data Contributor` at the narrowest practical scope, and select `ValidateOnly` when the application identity must not create containers. The opt-in live verification procedure is documented in [Testing](docs/TESTING.md). See the [Azure SDK authentication guidance](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/best-practices).
 
 ## Smoke Endpoints (Opt-In)
 

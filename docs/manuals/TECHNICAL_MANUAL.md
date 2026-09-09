@@ -52,6 +52,8 @@ Review `[AFUABMS]` log entries for the failing section and operation.
 
 Startup uses the named provider clients. Managed Identity, custom endpoints, client options, and retry policies configured through the official provider apply to the fail-fast checks as well as runtime storage operations.
 
+For passwordless Azure deployments, grant `Storage Blob Data Contributor` at the narrowest practical scope for both pre-provisioned containers and use `ValidateOnly` to prevent application-driven container provisioning. Before deployment approval, run the opt-in Managed Identity integration test from the target Azure hosting environment as described in [Testing](../TESTING.md). The test verifies startup validation, missing-container non-creation, and the upload, download, lease, and delete permissions used at runtime.
+
 ## Cache Retention
 
 Retention is disabled by default. When enabled, it lists and deletes only blobs below the effective ImageSharp `ContainerRootPath`. Empty roots resolve to `cache`.
@@ -62,11 +64,12 @@ In load-balanced deployments, instances coordinate through a renewable Azure Blo
 
 1. Provision the database, storage account, and containers.
 2. Provide secrets through the deployment platform.
-3. Install the validated NuGet package version `1.0.10`.
+3. Install the validated NuGet package version `1.0.11`.
 4. Keep `AF_SMOKE_TESTS` disabled.
-5. Start one instance and verify startup logs.
-6. Validate media upload, original delivery, ImageSharp transformation, and cache creation.
-7. Scale out only after the first instance passes validation.
+5. Run the Managed Identity integration test when passwordless authentication is configured.
+6. Start one instance and verify startup logs.
+7. Validate media upload, original delivery, ImageSharp transformation, and cache creation.
+8. Scale out only after the first instance passes validation.
 
 ## Packaging and Release
 
