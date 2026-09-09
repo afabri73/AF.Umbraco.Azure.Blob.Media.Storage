@@ -62,7 +62,7 @@ In load-balanced deployments, instances coordinate through a renewable Azure Blo
 
 1. Provision the database, storage account, and containers.
 2. Provide secrets through the deployment platform.
-3. Install the validated NuGet package version.
+3. Install the validated NuGet package version `1.0.10`.
 4. Keep `AF_SMOKE_TESTS` disabled.
 5. Start one instance and verify startup logs.
 6. Validate media upload, original delivery, ImageSharp transformation, and cache creation.

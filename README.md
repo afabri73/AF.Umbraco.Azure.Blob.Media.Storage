@@ -41,7 +41,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.10
 ```
 
 ## Build and Test

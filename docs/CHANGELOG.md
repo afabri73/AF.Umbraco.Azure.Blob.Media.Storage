@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.10
+
+- Corrected and aligned the package release version across the changelog, documentation, and NuGet metadata.
+
 ## 1.0.9
 
 - Restored the original public `AzureBlobSmokeTestsMiddleware` constructor signature for binary compatibility.
