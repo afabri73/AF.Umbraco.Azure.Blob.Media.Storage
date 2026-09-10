@@ -64,7 +64,7 @@ In load-balanced deployments, instances coordinate through a renewable Azure Blo
 
 1. Provision the database, storage account, and containers.
 2. Provide secrets through the deployment platform.
-3. Install the validated NuGet package version `1.0.15`.
+3. Install the published NuGet package version `1.0.0`.
 4. Keep `AF_SMOKE_TESTS` disabled.
 5. Run the Managed Identity integration test when passwordless authentication is configured.
 6. Start one instance and verify startup logs.

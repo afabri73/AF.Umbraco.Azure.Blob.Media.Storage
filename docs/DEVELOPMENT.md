@@ -51,6 +51,43 @@ VS Code provides Kestrel and IIS Express Run and Debug profiles for every compat
 
 For Umbraco 18, set `Umbraco:CMS:Imaging:HMACSecretKey` in the git-ignored `appsettings.Local.json`. Keep the tracked placeholder empty.
 
+## Debug All Hosts Together
+
+The Run and Debug menu exposes the `All hosts` compound, which starts the four Kestrel
+configurations in a single action. Every host keeps its own debug session, breakpoints, and Debug
+Console, and `stopAll` terminates all sessions when one is stopped. Only Kestrel configurations
+participate, because the IIS Express profiles run on Windows only.
+
+All four compound configurations share the `build all hosts` task, which invokes MSBuild once on
+`src/AF.Umbraco.Azure.Blob.Media.Storage.sln`. A single invocation is required: the hosts reference
+the same package project, so parallel per-project builds write to the same `obj/` and `bin/`
+folders and fail non-deterministically, usually reporting `Unable to use package assets cache due
+to I/O error`. VS Code does not start a second instance of a task already running, so the remaining
+configurations wait for the build in progress.
+
+Compounds provide no ordering or delay primitive, so a staggered start is not available and would
+not help: the contention happens during the build, not at runtime.
+
+Expected behaviour when the compound starts:
+
+1. The Terminal panel shows one build terminal, not one per configuration.
+2. All four hosts answer on the endpoints listed above.
+3. A breakpoint in shared package code is hit by the expected session; the Call Stack lists the
+   sessions separately.
+
+Because the hosts run at the same time, each one requires its own database, cache prefix, and data
+folders in `appsettings.Local.json`. Hosts sharing a resource interfere with each other even when
+they start correctly.
+
+The `build all hosts` task is also the default build task, so it runs on the Run Build Task
+shortcut. Per-project build tasks remain available for the IIS Express configurations and for
+manual builds.
+Every task writes its own MSBuild log pair under the git-ignored `artifacts/msbuild/` folder, with
+`verbosity=minimal` for the text log: warnings and errors are preserved, while the full detail
+stays in the companion `.binlog`, which is compressed and readable with the MSBuild Structured Log
+Viewer. Diagnostic verbosity is not used because it produces text logs of roughly 260 MB per
+project, rewritten on every build.
+
 ## Recommended Local Test Matrix
 
 1. Separate containers with minimal settings.
@@ -110,7 +147,7 @@ Environment overrides:
 | Umbraco 17 | `UMBRACO_17_FOR_PACKAGES` |
 | Umbraco 18 | `UMBRACO_18_FOR_PACKAGES` |
 
-Never reuse one of these databases for another major. Umbraco applies schema and content migrations during startup, and downgrading the resulting database is not supported. When `UMBRACO_DB_DSN` is missing, the script exits before creating local configuration and reports the recommended database for the selected host.
+Never reuse one of these databases for another major. Umbraco applies schema and content migrations during startup, and downgrading the resulting database is not supported. Unattended upgrade is disabled everywhere: no compatibility host enables it, and the generated `appsettings.Local.json` sets `Umbraco:CMS:Unattended:UpgradeUnattended` to `false` explicitly. Unattended install still populates an empty database, while a database created by another major makes the host fail to boot instead of being migrated in place. The same protection applies when a host is started manually from VS Code. When `UMBRACO_DB_DSN` is missing, the script exits before creating local configuration and reports the recommended database for the selected host.
 
 The script requires `curl`, `dotnet`, and `jq` and restores any pre-existing `appsettings.Local.json` when it exits. Validate its database safeguards with:
 
@@ -135,7 +172,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current validated release version is `1.0.15`. Use the exact generated package version when running the verifier.
+The current published release version is `1.0.0`. Pending changes are planned for `1.1.0`; use the exact generated package version when running the verifier after that release is explicitly prepared.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

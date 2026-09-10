@@ -102,6 +102,11 @@ cleanup() {
 
 trap cleanup EXIT
 
+# UpgradeUnattended is written explicitly as false rather than left to the Umbraco default:
+# appsettings.Local.json only overrides the keys it declares, so an enabled value reintroduced in
+# any lower configuration layer would otherwise survive. An enabled value would let a smoke run
+# apply forward-only schema and content migrations to whichever database UMBRACO_DB_DSN points at,
+# without confirmation and without a backup.
 jq -n \
   --arg dbDsn "$db_dsn" \
   --arg dbProvider "$db_provider" \
@@ -113,7 +118,7 @@ jq -n \
   '{
     ConnectionStrings: {
       umbracoDbDSN: $dbDsn,
-      ProviderName: $dbProvider
+      umbracoDbDSN_ProviderName: $dbProvider
     },
     AFUABMS: {
       Startup: {
@@ -127,7 +132,7 @@ jq -n \
         },
         Unattended: {
           InstallUnattended: true,
-          UpgradeUnattended: true,
+          UpgradeUnattended: false,
           UnattendedUserName: "smoke-admin",
           UnattendedUserEmail: "smoke@example.local",
           UnattendedUserPassword: $unattendedPassword

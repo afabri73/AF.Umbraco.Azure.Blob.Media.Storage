@@ -27,6 +27,7 @@ This package configures Umbraco to use Azure Blob for:
 - Local compatibility hosts are included under `src/Umbraco.Cms.15.x`, `src/Umbraco.Cms.16.x`, `src/Umbraco.Cms.17.x`, and `src/Umbraco.Cms.18.x`.
 - Each host supports local overrides through `appsettings.Local.json`.
 - VS Code Run and Debug configurations and their build tasks are available for every compatibility host.
+- The `All hosts` VS Code compound starts every Kestrel host in one action, each with its own debug session. See [Development](docs/DEVELOPMENT.md) for prerequisites and verification steps.
 - Automated unit tests target both .NET 9 and .NET 10.
 
 | Host | HTTP | HTTPS |
@@ -41,7 +42,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.15
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.0
 ```
 
 ## Build and Test
@@ -55,7 +56,7 @@ dotnet format src/AF.Umbraco.Azure.Blob.Media.Storage.sln --verify-no-changes --
 
 Set `AFUABMS_AZURITE_CONNECTION_STRING` and run the `Category=Azurite` test filter to execute the storage-backed lease-contention and lease-loss regressions. See [Testing](docs/TESTING.md) for the command and safety notes.
 
-Each Umbraco compatibility host must use a dedicated smoke-test database. Do not reuse a database across Umbraco 15, 16, 17, and 18 because startup migrations can make it incompatible with an earlier major. See [Testing](docs/TESTING.md#storage-backed-smoke-checks) for the recommended names and per-host commands.
+Each Umbraco compatibility host must use a dedicated smoke-test database. The smoke script disables unattended upgrades, so a database created by another Umbraco major makes the run fail at startup instead of being migrated in place. Do not reuse a database across Umbraco 15, 16, 17, and 18. See [Testing](docs/TESTING.md#storage-backed-smoke-checks) for the recommended names and per-host commands.
 
 Generate a local NuGet package only when release metadata is ready:
 

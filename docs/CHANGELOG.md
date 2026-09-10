@@ -2,83 +2,63 @@
 
 ## Unreleased
 
-## 1.0.15
+All changes in this section are planned for the future `1.1.0` release. The published package version remains `1.0.0` until the release is explicitly prepared.
+
+- Added the `All hosts` VS Code compound that starts the four Kestrel compatibility hosts in one action, each with its own debug session.
+- Replaced the per-project pre-launch builds of the compound configurations with a single solution build task, removing the non-deterministic failures caused by parallel builds of the shared package project.
+- Moved every MSBuild log to a distinct git-ignored file pair under `artifacts/msbuild/` and lowered text-log verbosity to `minimal`.
+- Promoted the solution build task to default build task, so the Run Build Task shortcut builds every host instead of a single compatibility host.
+- Documented the multi-host debug workflow, its prerequisites, and the expected verification steps in the development guide.
 
 - Generated smoke-test ImageSharp URLs through Umbraco's image URL generator so HMAC-protected transformations remain valid on current compatibility hosts.
 - Added regression coverage proving that generated authorization tokens are preserved by the loopback image smoke requests.
 
-## 1.0.14
+- Disabled unattended upgrades in the generated smoke configuration, so a compatibility-host smoke run can no longer apply forward-only schema and content migrations to the database referenced by `UMBRACO_DB_DSN`.
+- Removed `Umbraco:CMS:Unattended:UpgradeUnattended` from the tracked configuration of the Umbraco 15, 16, 17, and 18 compatibility hosts, so starting a host manually can no longer migrate an existing database in place either.
+- Documented that unattended upgrade is disabled in both the smoke script and the compatibility hosts, which now fail to boot on a database belonging to another Umbraco major instead of migrating it.
 
 - Removed the misleading Umbraco 17 database fallback from compatibility-host smoke runs.
 - Added host-specific database guidance for Umbraco 15, 16, 17, and 18 while keeping an explicit `UMBRACO_DB_DSN` mandatory for every run.
 - Added an automated smoke-script regression and CI check for the four dedicated database mappings.
 
-## 1.0.13
-
 - Clamped normal cache-retention age to `1`-`36500` days before converting it to a runtime interval.
 - Prevented extreme `NumberOfDays` values from overflowing and terminating the background cleanup service, including when normal retention is disabled.
 - Added regression coverage for the maximum integer retention age in enabled and disabled modes.
 
-## 1.0.12
-
 - Handled expected coordination-blob contention by Azure service error code, including `BlobAlreadyExists`, `LeaseIdMissing`, and `LeaseAlreadyPresent` responses.
 - Preserved propagation of unrelated Azure Blob `409` and `412` failures instead of treating every conflict or precondition failure as normal contention.
 - Added deterministic error-classification coverage and an Azurite regression for concurrent retention coordinators.
-
-## 1.0.11
 
 - Added an opt-in Azure integration test that authenticates exclusively with Managed Identity.
 - Added live RBAC verification for blob upload, download, lease, and delete operations in both pre-provisioned containers.
 - Added a live regression check proving that `ValidateOnly` rejects a missing container without creating it.
 - Documented the Azure-hosted verification procedure, required role assignment, test isolation, and cleanup behavior.
 
-## 1.0.10
-
-- Corrected and aligned the package release version across the changelog, documentation, and NuGet metadata.
-
-## 1.0.9
-
 - Restored the original public `AzureBlobSmokeTestsMiddleware` constructor signature for binary compatibility.
-
-## 1.0.8
 
 - Stopped active cache-retention sweeps when renewable lease ownership can no longer be guaranteed.
 - Added an opt-in Azurite regression test for forced lease loss and safe reacquisition.
 
-## 1.0.7
-
 - Clarified that `VirtualPath` is optional for `Media` but required by the official JSON schema for the named `ImageSharp` filesystem.
 - Updated the README, configuration guide, and user guide so required and optional filesystem settings match the generated host schemas.
-
-## 1.0.6
 
 - Moved the optional startup mode to `AFUABMS:Startup:Mode` so the official Azure Blob JSON schema no longer interprets `Startup` as a named filesystem requiring connection, container, and virtual-path settings.
 - Updated all compatibility-host samples, smoke configuration, tests, README, API, architecture, security, development, and user documentation for the corrected configuration path.
 
-## 1.0.5
-
 - Clarified which Azure Blob settings are required and which startup and retention settings are optional.
 - Added explicit default values and validation bounds for every optional startup and cache-retention key in the README and configuration guide.
-
-## 1.0.4
 
 - Added automated `.nupkg` content, dependency-range, runtime-type, and minimal-consumer verification for .NET 9 and .NET 10.
 - Extended package verification to pull requests and main-branch builds while keeping artifact upload restricted to manual runs.
 - Updated README, configuration, architecture, API, testing, maintenance, security, project-structure, development, and manual documentation for the current behavior.
 - Aligned NuGet and marketplace descriptions with provider-client startup validation, Managed Identity support, and bounded multi-instance retention.
 
-## 1.0.3
-
 - Added startup, retention, composer, and Azure Blob ImageSharp cache regression coverage on .NET 9 and .NET 10.
 - Extended storage smoke coverage to verify upload, overwrite, read-back, final cleanup, ImageSharp `width`, `height`, and crop transformations, non-transform query parameters, and missing-media `404` behavior.
-
-## 1.0.2
 
 - Added renewable Blob lease coordination for cache retention across multiple application instances.
 - Added randomized scheduling, bounded enumeration, per-blob failure isolation, and structured retention metrics.
 - Added `MaxBlobsPerSweep` and `SweepJitterSeconds` settings with documented safety bounds.
-
-## 1.0.1
 
 - Updated startup validation to reuse the named provider clients, preserving custom factories, Managed Identity credentials, endpoints, and retry policies.
 - Added `CreateIfMissing` and `ValidateOnly` startup modes with explicit missing-container, timeout, cancellation, and authorization error behavior.

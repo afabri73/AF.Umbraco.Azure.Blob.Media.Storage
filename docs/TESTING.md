@@ -101,7 +101,7 @@ Provide `UMBRACO_DB_DSN` separately for every host and point it to a database de
 | Umbraco 17 | `UMBRACO_17_FOR_PACKAGES` |
 | Umbraco 18 | `UMBRACO_18_FOR_PACKAGES` |
 
-Do not reuse a smoke database across major versions. Startup can migrate its schema and stored content forward, while downgrade migrations are not supported. With the common Azure Blob and unattended-install variables already exported, run every host with its own DSN:
+Do not reuse a smoke database across major versions. Startup can migrate its schema and stored content forward, while downgrade migrations are not supported. Unattended upgrade is disabled: the compatibility hosts no longer enable it and the smoke script writes `Umbraco:CMS:Unattended:UpgradeUnattended` as `false` explicitly, so a database belonging to another major makes the host fail to boot instead of being migrated without confirmation or backup. With the common Azure Blob and unattended-install variables already exported, run every host with its own DSN:
 
 ```bash
 UMBRACO_DB_DSN="<dsn-for-UMBRACO_15_FOR_PACKAGES>" scripts/run-host-smoke.sh src/Umbraco.Cms.15.x/Umbraco.Cms.15.x.csproj net9.0 5055 umbraco15
@@ -116,7 +116,7 @@ When `UMBRACO_DB_DSN` is missing, the script exits before creating local configu
 scripts/test-run-host-smoke.sh
 ```
 
-The smoke script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration, starts the selected host in Development, checks liveness, media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration. Transformation URLs are generated through Umbraco's registered `IImageUrlGenerator`, so hosts with an imaging HMAC key exercise authenticated ImageSharp requests.
+The smoke script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration that installs unattended on an empty database and never upgrades an existing one, starts the selected host in Development, checks liveness, media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration. Transformation URLs are generated through Umbraco's registered `IImageUrlGenerator`, so hosts with an imaging HMAC key exercise authenticated ImageSharp requests.
 
 ## Release Verification
 

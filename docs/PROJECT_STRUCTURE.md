@@ -2,6 +2,8 @@
 
 ## Root
 
+- `.vscode/`
+  Shared Run and Debug configurations, the `All hosts` compound, and the MSBuild build tasks.
 - `README.md`
   Main package overview and quick-start details.
 - `docs/`
