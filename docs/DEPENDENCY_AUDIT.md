@@ -2,7 +2,7 @@
 
 ## Current Snapshot
 
-Audit date: 2026-09-09.
+Audit date: 2026-09-11.
 
 Command:
 
@@ -10,7 +10,14 @@ Command:
 dotnet list src/AF.Umbraco.Azure.Blob.Media.Storage.sln package --vulnerable --include-transitive
 ```
 
-The package project compiles against the lowest supported Umbraco dependency bound, `15.0.0`. NuGet therefore reports advisories from that dependency graph on both target frameworks:
+The package declares only the two storage-provider dependencies it actually owns:
+
+```xml
+<PackageReference Include="Umbraco.StorageProviders.AzureBlob" Version="[15.0.0,19.0.0)" />
+<PackageReference Include="Umbraco.StorageProviders.AzureBlob.ImageSharp" Version="[15.0.0,19.0.0)" />
+```
+
+The package project compiles against the lowest supported Umbraco dependency bound, `15.0.0`. NuGet therefore reports advisories from that dependency graph on both target frameworks. Every one of them is transitive:
 
 | Package | Resolved version | Highest reported severity |
 |---|---:|---|
@@ -22,6 +29,26 @@ The package project compiles against the lowest supported Umbraco dependency bou
 | `System.Security.Cryptography.Xml` | 9.0.0 | High |
 
 These packages are resolved through the supported Umbraco 15 dependency graph; they are not direct implementation dependencies added by this package. Suppressing the audit output or forcing unrelated transitive versions would hide compatibility risk, so neither is applied.
+
+Running the audit without `--include-transitive` reports no vulnerable package, because the project declares no direct dependency carrying an advisory:
+
+```bash
+dotnet list src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj package --vulnerable
+```
+
+### Why `Umbraco.Cms.Web.Common` is not declared directly
+
+The composer uses `UmbracoPipelineOptions` and `UmbracoPipelineFilter` from `Umbraco.Cms.Web.Common.ApplicationBuilder`, so that assembly must be available at compile time and at run time. It is not declared as a package dependency, because both declared storage providers already require it on every supported major:
+
+```text
+Umbraco.StorageProviders.AzureBlob            -> Umbraco.Cms.Web.Common
+Umbraco.StorageProviders.AzureBlob            -> Umbraco.StorageProviders -> Umbraco.Cms.Web.Common
+Umbraco.StorageProviders.AzureBlob.ImageSharp -> Umbraco.Cms.Imaging.ImageSharp -> Umbraco.Cms.Web.Common
+```
+
+Declaring it again would add nothing to resolution while making the package the owner of an advisory it cannot remediate: the resolved version is decided by the consuming Umbraco installation, not by this package. The verifier in [`scripts/verify-package.sh`](../scripts/verify-package.sh) asserts that the generated `.nuspec` keeps declaring the two storage providers and never declares `Umbraco.Cms.Web.Common`.
+
+This choice does not change what a consumer installs, and it is not a security mitigation. The effective version of `Umbraco.Cms.Web.Common` remains the one required by the host application: consumers must run a patched Umbraco release for their major. `Umbraco.Cms.Web.Common` 15.0.0, the floor of the supported range, is affected by CVE-2024-10761 (moderate, fixed in 15.1.2).
 
 `Azure.Identity` 1.21.0 is referenced only by the test project for the opt-in Managed Identity integration test. The current NuGet audit reports no advisory for that direct test dependency.
 

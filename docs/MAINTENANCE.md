@@ -17,11 +17,12 @@ Keep `umbraco-marketplace.json` aligned with actual runtime behavior.
 
 ## Dependency Management
 
-Core package dependencies:
+Declared package dependencies:
 
-- `Umbraco.Cms.Web.Common`
 - `Umbraco.StorageProviders.AzureBlob`
 - `Umbraco.StorageProviders.AzureBlob.ImageSharp`
+
+`Umbraco.Cms.Web.Common` is used by the composer but is deliberately not declared: both storage providers already require it on every supported major. Do not add it back — see [Dependency Audit](DEPENDENCY_AUDIT.md).
 
 When upgrading, verify compatibility across all supported Umbraco majors (15/16/17/18).
 

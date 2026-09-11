@@ -59,7 +59,6 @@ if ! grep -Fq "<id>$package_id</id>" <<<"$nuspec_content"; then
 fi
 
 for dependency_id in \
-  "Umbraco.Cms.Web.Common" \
   "Umbraco.StorageProviders.AzureBlob" \
   "Umbraco.StorageProviders.AzureBlob.ImageSharp"; do
   expected_dependency="<dependency id=\"$dependency_id\" version=\"[15.0.0, 19.0.0)\""
@@ -68,6 +67,13 @@ for dependency_id in \
     exit 1
   fi
 done
+
+# Umbraco.Cms.Web.Common must stay out of the declared dependencies: both storage providers already
+# require it, so declaring it again would make the package own an advisory it cannot remediate.
+if grep -Fq "<dependency id=\"Umbraco.Cms.Web.Common\"" <<<"$nuspec_content"; then
+  echo "Umbraco.Cms.Web.Common must not be declared as a direct package dependency." >&2
+  exit 1
+fi
 
 package_directory=$(cd "$(dirname "$package_path")" && pwd)
 consumer_project="$verification_directory/PackageConsumer.csproj"

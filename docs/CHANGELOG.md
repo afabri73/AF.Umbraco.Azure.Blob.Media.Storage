@@ -4,6 +4,12 @@
 
 All changes in this section are planned for the future `1.1.0` release. The published package version remains `1.0.0` until the release is explicitly prepared.
 
+- Ignored the `output/` packaging directory, so a locally generated `.nupkg` can no longer be committed by accident.
+
+- Removed the redundant `Umbraco.Cms.Web.Common` package reference, which both declared storage providers already require on every supported major, so the package no longer declares a direct dependency carrying an advisory it cannot remediate.
+- Added a package-verifier assertion that keeps `Umbraco.Cms.Web.Common` out of the generated `.nuspec` dependencies.
+- Documented why that dependency stays undeclared, and that consumers must still run a patched Umbraco release for their major.
+
 - Added the `All hosts` VS Code compound that starts the four Kestrel compatibility hosts in one action, each with its own debug session.
 - Replaced the per-project pre-launch builds of the compound configurations with a single solution build task, removing the non-deterministic failures caused by parallel builds of the shared package project.
 - Moved every MSBuild log to a distinct git-ignored file pair under `artifacts/msbuild/` and lowered text-log verbosity to `minimal`.
@@ -14,7 +20,7 @@ All changes in this section are planned for the future `1.1.0` release. The publ
 - Added regression coverage proving that generated authorization tokens are preserved by the loopback image smoke requests.
 
 - Disabled unattended upgrades in the generated smoke configuration, so a compatibility-host smoke run can no longer apply forward-only schema and content migrations to the database referenced by `UMBRACO_DB_DSN`.
-- Removed `Umbraco:CMS:Unattended:UpgradeUnattended` from the tracked configuration of the Umbraco 15, 16, 17, and 18 compatibility hosts, so starting a host manually can no longer migrate an existing database in place either.
+- Declared `Umbraco:CMS:Unattended:UpgradeUnattended` as `false` in the tracked and local configuration of the Umbraco 15, 16, 17, and 18 compatibility hosts, so starting a host manually can no longer migrate an existing database in place either. The value is written explicitly rather than left to the Umbraco default, so an enabled value reintroduced in any other configuration layer cannot survive.
 - Documented that unattended upgrade is disabled in both the smoke script and the compatibility hosts, which now fail to boot on a database belonging to another Umbraco major instead of migrating it.
 
 - Removed the misleading Umbraco 17 database fallback from compatibility-host smoke runs.
