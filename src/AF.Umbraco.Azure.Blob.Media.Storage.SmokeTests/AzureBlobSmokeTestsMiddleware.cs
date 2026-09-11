@@ -14,7 +14,7 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
-namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
+namespace AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests
 {
     /// <summary>
     /// Exposes opt-in diagnostic endpoints for liveness and basic media storage I/O checks.

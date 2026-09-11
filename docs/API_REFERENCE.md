@@ -15,11 +15,9 @@ Main registrations:
 - `AzureBlobStartupConnectivityHostedService`
 - `AzureBlobCacheRetentionCleanupHostedService`
 - internal `AzureBlobRetentionLeaseCoordinator`
-- optional `AzureBlobSmokeTestsMiddleware` when `AF_SMOKE_TESTS=1`
 
-Pipeline filters:
-
-- `AzureBlobSmokeTests` (only when `AF_SMOKE_TESTS=1`)
+The composer registers no pipeline filter, and `AzureBlobComposer` is the only public type in the
+package.
 
 ## Hosted Service
 
@@ -62,9 +60,13 @@ Responsibilities:
 
 Log prefix: `[AFUABMS]`
 
-### `AF.Umbraco.Azure.Blob.Media.Storage.Middlewares.AzureBlobSmokeTestsMiddleware`
+### `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests.AzureBlobSmokeTestsMiddleware`
 
-Registered only when `AF_SMOKE_TESTS=1` and serves routes only in the Development environment.
+**Not published.** This type lives in the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests`
+project, referenced by the compatibility hosts and never packed. Its composer registers it, and its
+pre-pipeline filter `AzureBlobSmokeTests`, only when `AF_SMOKE_TESTS=1`; the routes are served only in
+the Development environment. It is documented here because the smoke procedure relies on it, not
+because it is part of the package API.
 
 Public constructors:
 

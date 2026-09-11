@@ -43,8 +43,7 @@ At compose time:
 2. named Azure Blob filesystem `ImageSharp` is registered
 3. the named ImageSharp root is normalized, defaulting to `cache`
 4. ImageSharp cache is bound to the named filesystem without overriding its configured root
-5. smoke middleware is added only if `AF_SMOKE_TESTS=1`
-6. the retention lease coordinator and hosted services are registered
+5. the retention lease coordinator and hosted services are registered
 
 ## Startup Flow
 
@@ -83,14 +82,20 @@ Retention uses `<effective-cache-prefix>/.af-cache-retention.lock` as a renewabl
 
 ## Diagnostics Model
 
-When `AF_SMOKE_TESTS=1` and the host environment is Development, middleware exposes:
+Diagnostics are not part of the published package. The `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests`
+project, referenced only by the compatibility hosts and never packed, carries its own composer and
+middleware and reaches the package exclusively through its public API. When `AF_SMOKE_TESTS=1` and the
+host environment is Development, that middleware exposes:
 
-- liveness route (`/smoke/health`)
+- liveness route (`/smoke/health`), which reports the Umbraco runtime level and answers `503` unless it reached `Run`
 - storage reachability route (`/smoke/debug-test`)
 - storage write/read route (`/smoke/media-upload`)
 - ImageSharp transformation and missing-media route (`/smoke/image-transform`)
 
 These routes are disabled by default.
+
+The filter runs before Umbraco handles the request, so the routes stay reachable when Umbraco itself
+failed to boot; this is why liveness reports the runtime level instead of an unconditional `ok`.
 
 The media route deletes its temporary test blob after overwrite/read-back checks. The image route uses Umbraco's registered `IImageUrlGenerator` so configured HMAC authorization is preserved, then deletes its temporary original after loopback transformation and missing-media checks; generated cache entries follow normal retention. Requests outside Development are delegated to the remaining pipeline even if the feature flag is set.
 

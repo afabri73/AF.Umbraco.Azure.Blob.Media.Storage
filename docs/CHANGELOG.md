@@ -2,12 +2,18 @@
 
 ## Unreleased
 
-All changes in this section are planned for the future `1.1.0` release. The published package version remains `1.0.0` until the release is explicitly prepared.
+All changes in this section are planned for the future `2.0.0` release. The published package version remains `1.0.0` until the release is explicitly prepared. The target is a major version because `AzureBlobSmokeTestsMiddleware`, a public type in `1.0.0`, is no longer published.
 
 - Reported the Umbraco runtime level from the smoke liveness route, which now answers `503` unless Umbraco reached `Run`. The smoke routes are served by the pre-pipeline filter, so they stayed reachable - and answered `ok` - while Umbraco was stopped in a failed boot.
 - Required the running runtime level in the smoke script before any further check, so a host started against a database belonging to another Umbraco major is reported as a failure instead of passing liveness, diagnostics, and media upload.
 - Corrected the testing and development guides, which stated that such a host fails to boot: the host process starts and keeps listening, while Umbraco stops in `BootFailed` and answers `500` on every request routed through it.
 - Added regression coverage for every non-running runtime level and for an unresolvable runtime state.
+
+- Moved the smoke middleware and its pipeline filter out of the package and into the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, referenced by the compatibility hosts and never packed. **Breaking:** the public type `AzureBlobSmokeTestsMiddleware` is no longer published, `AzureBlobComposer` is now the only public type, and the package ships runtime code only.
+- Removed every reference to `Umbraco.Cms.Web.Common` from the package, which no longer needs it at compile time either.
+- Verified through its public API only: the smoke project reaches the package the same way a consumer does, so the procedure now proves that the published surface is sufficient.
+- Failed the package verifier when a smoke type is found in the published assembly.
+- Restored the package verifier into a throwaway packages folder. A copy of the same version in the global NuGet cache was resolved instead of the artifact under test, so the verifier could report a stale package as valid.
 
 - Ignored the `output/` packaging directory, so a locally generated `.nupkg` can no longer be committed by accident.
 

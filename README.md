@@ -8,7 +8,6 @@ This package configures Umbraco to use Azure Blob for:
 - ImageSharp cache
 - Startup fail-fast checks using the provider-configured Azure clients
 - Bounded, multi-instance-safe ImageSharp cache-retention cleanup
-- Optional smoke endpoints (`AF_SMOKE_TESTS=1`)
 
 **No `Program.cs` changes are required.**
 
@@ -212,7 +211,11 @@ Use `DefaultAzureCredential` for local passwordless development when appropriate
 
 ## Smoke Endpoints (Opt-In)
 
-Smoke endpoints require both the Development environment and the explicit feature flag:
+Smoke endpoints are **not part of the published package**. They live in the repository-only
+`AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, which the compatibility hosts reference to
+verify the package through its public API. A consumer installing the NuGet package never receives
+them. Running them from a clone requires both the Development environment and the explicit feature
+flag:
 
 ```bash
 ASPNETCORE_ENVIRONMENT=Development

@@ -113,6 +113,22 @@ foreach (string requiredRuntimeType in requiredRuntimeTypes)
         throw new InvalidOperationException($"Required runtime type is missing: {requiredRuntimeType}");
     }
 }
+
+// Diagnostic smoke support lives in its own project and must never be published: the package ships
+// runtime code only, and its public surface is the composer alone.
+string[] forbiddenRuntimeTypes =
+[
+    "AF.Umbraco.Azure.Blob.Media.Storage.Middlewares.AzureBlobSmokeTestsMiddleware",
+    "AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests.AzureBlobSmokeTestsMiddleware"
+];
+
+foreach (string forbiddenRuntimeType in forbiddenRuntimeTypes)
+{
+    if (packageAssembly.GetType(forbiddenRuntimeType, throwOnError: false) is not null)
+    {
+        throw new InvalidOperationException($"Diagnostic type must not be published: {forbiddenRuntimeType}");
+    }
+}
 EOF
 
 cat >"$nuget_configuration" <<EOF
@@ -126,7 +142,15 @@ cat >"$nuget_configuration" <<EOF
 </configuration>
 EOF
 
-dotnet restore "$consumer_project" --configfile "$nuget_configuration" --verbosity quiet
+# Restore into a throwaway packages folder. The global NuGet cache can already hold a package with
+# the same version from an earlier pack, and restoring into it would verify that stale copy instead
+# of the artifact under test.
+consumer_packages="$verification_directory/packages"
+
+dotnet restore "$consumer_project" \
+  --configfile "$nuget_configuration" \
+  --packages "$consumer_packages" \
+  --verbosity quiet
 dotnet build "$consumer_project" --configuration Release --no-restore --verbosity quiet
 dotnet run --project "$consumer_project" --configuration Release --framework net9.0 --no-build
 dotnet run --project "$consumer_project" --configuration Release --framework net10.0 --no-build

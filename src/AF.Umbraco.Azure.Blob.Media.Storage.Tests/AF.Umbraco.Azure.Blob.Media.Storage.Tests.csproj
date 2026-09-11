@@ -23,5 +23,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AF.Umbraco.Azure.Blob.Media.Storage\AF.Umbraco.Azure.Blob.Media.Storage.csproj" />
+    <ProjectReference Include="..\AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests\AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests.csproj" />
   </ItemGroup>
 </Project>

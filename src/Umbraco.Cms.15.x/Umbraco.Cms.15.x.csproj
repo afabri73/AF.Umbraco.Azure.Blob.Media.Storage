@@ -20,4 +20,8 @@
     
     <Content Remove="wwwroot/umbraco/backoffice/packages/core/resources/index.js" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests\AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests.csproj" />
+  </ItemGroup>
 </Project>

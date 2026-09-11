@@ -22,7 +22,13 @@ Declared package dependencies:
 - `Umbraco.StorageProviders.AzureBlob`
 - `Umbraco.StorageProviders.AzureBlob.ImageSharp`
 
-`Umbraco.Cms.Web.Common` is used by the composer but is deliberately not declared: both storage providers already require it on every supported major. Do not add it back — see [Dependency Audit](DEPENDENCY_AUDIT.md).
+`Umbraco.Cms.Web.Common` is not declared and is no longer referenced by the package at all: the smoke
+middleware that needed it now lives in the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests`
+project. Do not add it back — see [Dependency Audit](DEPENDENCY_AUDIT.md).
+
+The published package must keep a single public type, `AzureBlobComposer`. Diagnostic and test-only code
+belongs in the smoke project, which sets `IsPackable=false`; the package verifier fails when a smoke type
+is found in the published assembly.
 
 When upgrading, verify compatibility across all supported Umbraco majors (15/16/17/18).
 

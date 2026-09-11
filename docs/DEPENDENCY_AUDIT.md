@@ -38,7 +38,7 @@ dotnet list src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.
 
 ### Why `Umbraco.Cms.Web.Common` is not declared directly
 
-The composer uses `UmbracoPipelineOptions` and `UmbracoPipelineFilter` from `Umbraco.Cms.Web.Common.ApplicationBuilder`, so that assembly must be available at compile time and at run time. It is not declared as a package dependency, because both declared storage providers already require it on every supported major:
+The package no longer references `Umbraco.Cms.Web.Common` in any way. The only code that needed it - the smoke middleware and its pipeline filter - now lives in the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, which is never packed. Even if that changed, the dependency would stay undeclared, because both declared storage providers already require it on every supported major:
 
 ```text
 Umbraco.StorageProviders.AzureBlob            -> Umbraco.Cms.Web.Common

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using AF.Umbraco.Azure.Blob.Media.Storage.Middlewares;
+using AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests;
 using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
