@@ -8,8 +8,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Media;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
@@ -85,8 +87,29 @@ namespace AF.Umbraco.Azure.Blob.Media.Storage.Middlewares
 
             if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/smoke/health")
             {
+                // The smoke routes run in the pre-pipeline filter, so they answer before Umbraco handles the
+                // request and stay reachable even when Umbraco itself failed to boot. Liveness must therefore
+                // report the runtime level explicitly: without it, a host whose boot failed - for example on a
+                // database belonging to another major - would still answer "ok" while every Umbraco request
+                // returns 500.
+                IRuntimeState? runtimeState = context.RequestServices.GetService<IRuntimeState>();
+                RuntimeLevel runtimeLevel = runtimeState?.Level ?? RuntimeLevel.Unknown;
+
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync("{\"status\":\"ok\"}");
+
+                if (runtimeLevel != RuntimeLevel.Run)
+                {
+                    _logger.LogError(
+                        "{LogPrefix} Smoke liveness reported a non-running Umbraco runtime level '{RuntimeLevel}'.",
+                        LogPrefix,
+                        runtimeLevel);
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    await context.Response.WriteAsync(
+                        $"{{\"status\":\"unavailable\",\"runtimeLevel\":\"{runtimeLevel}\"}}");
+                    return;
+                }
+
+                await context.Response.WriteAsync($"{{\"status\":\"ok\",\"runtimeLevel\":\"{runtimeLevel}\"}}");
                 return;
             }
 

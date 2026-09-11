@@ -161,14 +161,29 @@ echo $! > "$pid_file"
 
 echo "Waiting for host on port ${port}..."
 for _ in $(seq 1 180); do
-  if curl -fsS "http://127.0.0.1:${port}/smoke/health" >/dev/null 2>&1; then
+  if curl -fsS "http://127.0.0.1:${port}/smoke/health" 2>/dev/null | grep -Fq '"runtimeLevel":"Run"'; then
     break
   fi
   sleep 1
 done
 
-if ! curl -fsS "http://127.0.0.1:${port}/smoke/health" >/dev/null 2>&1; then
-  echo "Host failed to boot for ${project_path} (${tfm})." >&2
+health_response="$(curl -fsS "http://127.0.0.1:${port}/smoke/health" 2>/dev/null || true)"
+
+# Liveness alone is not enough. The smoke routes answer from the pre-pipeline filter, so they stay
+# reachable while Umbraco is stopped in a failed boot and every Umbraco request returns 500. Require
+# the running runtime level explicitly, so a host started against a database belonging to another
+# major is reported as a failure instead of passing the first three checks.
+if [[ -z "$health_response" ]]; then
+  echo "Host is not listening for ${project_path} (${tfm})." >&2
+  cat "$log_file" >&2 || true
+  exit 1
+fi
+
+echo "$health_response"
+
+if [[ "$health_response" != *'"runtimeLevel":"Run"'* ]]; then
+  echo "Umbraco did not reach the running runtime level for ${project_path} (${tfm})." >&2
+  echo "Health response: $health_response" >&2
   cat "$log_file" >&2 || true
   exit 1
 fi

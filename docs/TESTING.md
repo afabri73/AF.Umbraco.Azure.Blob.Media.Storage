@@ -20,14 +20,14 @@ The current regression suite verifies:
 
 - composer ordering after Umbraco ImageSharp composition;
 - normalization and isolation of the effective ImageSharp cache root;
-- Development-only exposure of diagnostic routes;
+- Development-only exposure of diagnostic routes, and liveness reporting the Umbraco runtime level instead of an unconditional `ok`;
 - provider-client reuse and `CreateIfMissing`/`ValidateOnly` startup behavior;
 - missing-container and Azure `403` error propagation;
 - bounded retention sweeps, distributed-lease contention and loss, lock exclusion, per-blob failure isolation, and cancellation;
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus HMAC-aware `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The storage-independent suite currently runs 42 tests on each target framework. Two additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
+The storage-independent suite currently runs 47 tests on each target framework. Two additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
 
 ## Azurite Lease Regressions
 
@@ -101,7 +101,9 @@ Provide `UMBRACO_DB_DSN` separately for every host and point it to a database de
 | Umbraco 17 | `UMBRACO_17_FOR_PACKAGES` |
 | Umbraco 18 | `UMBRACO_18_FOR_PACKAGES` |
 
-Do not reuse a smoke database across major versions. Startup can migrate its schema and stored content forward, while downgrade migrations are not supported. Unattended upgrade is disabled: every compatibility host declares `Umbraco:CMS:Unattended:UpgradeUnattended` as `false` and the smoke script writes the same value explicitly, so a database belonging to another major makes the host fail to boot instead of being migrated without confirmation or backup. With the common Azure Blob and unattended-install variables already exported, run every host with its own DSN:
+Do not reuse a smoke database across major versions. Startup can migrate its schema and stored content forward, while downgrade migrations are not supported. Unattended upgrade is disabled: every compatibility host declares `Umbraco:CMS:Unattended:UpgradeUnattended` as `false` and the smoke script writes the same value explicitly, so a database belonging to another major is never migrated without confirmation or backup.
+
+The host process itself still starts and listens. What fails is Umbraco: its migration plan refuses the unsupported source state, the runtime stops in `BootFailed`, and every request routed through Umbraco answers `500`. Because the smoke routes are served by the pre-pipeline filter, they remain reachable in that state, so `/smoke/health` reports the runtime level and the smoke script requires `"runtimeLevel":"Run"` before running any further check. With the common Azure Blob and unattended-install variables already exported, run every host with its own DSN:
 
 ```bash
 UMBRACO_DB_DSN="<dsn-for-UMBRACO_15_FOR_PACKAGES>" scripts/run-host-smoke.sh src/Umbraco.Cms.15.x/Umbraco.Cms.15.x.csproj net9.0 5055 umbraco15
@@ -116,7 +118,7 @@ When `UMBRACO_DB_DSN` is missing, the script exits before creating local configu
 scripts/test-run-host-smoke.sh
 ```
 
-The smoke script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration that installs unattended on an empty database and never upgrades an existing one, starts the selected host in Development, checks liveness, media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration. Transformation URLs are generated through Umbraco's registered `IImageUrlGenerator`, so hosts with an imaging HMAC key exercise authenticated ImageSharp requests.
+The smoke script requires `curl`, `dotnet`, and `jq`. It creates a git-ignored local configuration that installs unattended on an empty database and never upgrades an existing one, starts the selected host in Development, requires the running Umbraco runtime level reported by the liveness route, then checks media upload/overwrite/read/delete, ImageSharp transformations, and missing-media behavior, stops the host, and then restores any pre-existing local configuration. Transformation URLs are generated through Umbraco's registered `IImageUrlGenerator`, so hosts with an imaging HMAC key exercise authenticated ImageSharp requests.
 
 ## Release Verification
 

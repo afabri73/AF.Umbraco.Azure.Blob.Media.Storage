@@ -4,6 +4,11 @@
 
 All changes in this section are planned for the future `1.1.0` release. The published package version remains `1.0.0` until the release is explicitly prepared.
 
+- Reported the Umbraco runtime level from the smoke liveness route, which now answers `503` unless Umbraco reached `Run`. The smoke routes are served by the pre-pipeline filter, so they stayed reachable - and answered `ok` - while Umbraco was stopped in a failed boot.
+- Required the running runtime level in the smoke script before any further check, so a host started against a database belonging to another Umbraco major is reported as a failure instead of passing liveness, diagnostics, and media upload.
+- Corrected the testing and development guides, which stated that such a host fails to boot: the host process starts and keeps listening, while Umbraco stops in `BootFailed` and answers `500` on every request routed through it.
+- Added regression coverage for every non-running runtime level and for an unresolvable runtime state.
+
 - Ignored the `output/` packaging directory, so a locally generated `.nupkg` can no longer be committed by accident.
 
 - Removed the redundant `Umbraco.Cms.Web.Common` package reference, which both declared storage providers already require on every supported major, so the package no longer declares a direct dependency carrying an advisory it cannot remediate.

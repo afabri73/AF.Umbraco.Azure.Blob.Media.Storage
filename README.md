@@ -221,7 +221,7 @@ AF_SMOKE_TESTS=1
 
 Endpoints:
 
-- `GET /smoke/health`
+- `GET /smoke/health` - reports the Umbraco runtime level; `503` unless it reached `Run`
 - `GET /smoke/debug-test`
 - `POST /smoke/media-upload`
 - `POST /smoke/image-transform`

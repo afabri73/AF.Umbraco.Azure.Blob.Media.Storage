@@ -9,8 +9,10 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Media;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
 namespace AF.Umbraco.Azure.Blob.Media.Storage.Tests;
@@ -49,6 +51,7 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
             NullLogger<AzureBlobSmokeTestsMiddleware>.Instance);
         using ServiceProvider requestServices = new ServiceCollection()
             .AddSingleton<IHostEnvironment>(new TestHostEnvironment(Environments.Development))
+            .AddSingleton<IRuntimeState>(new TestRuntimeState(RuntimeLevel.Run))
             .BuildServiceProvider();
         DefaultHttpContext context = new()
         {
@@ -62,7 +65,7 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
 
         context.Response.Body.Position = 0;
         using StreamReader reader = new(context.Response.Body, Encoding.UTF8);
-        Assert.Equal("{\"status\":\"ok\"}", await reader.ReadToEndAsync());
+        Assert.Equal("{\"status\":\"ok\",\"runtimeLevel\":\"Run\"}", await reader.ReadToEndAsync());
     }
 
     /// <summary>
@@ -100,7 +103,13 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
             new TestHostEnvironment(Environments.Development),
             new GuardHttpClientFactory(),
             NullLogger<AzureBlobSmokeTestsMiddleware>.Instance);
-        var context = new DefaultHttpContext();
+        using ServiceProvider requestServices = new ServiceCollection()
+            .AddSingleton<IRuntimeState>(new TestRuntimeState(RuntimeLevel.Run))
+            .BuildServiceProvider();
+        var context = new DefaultHttpContext
+        {
+            RequestServices = requestServices
+        };
         context.Request.Method = HttpMethods.Get;
         context.Request.Path = "/smoke/health";
         context.Response.Body = new MemoryStream();
@@ -112,7 +121,78 @@ public sealed class AzureBlobSmokeTestsMiddlewareTests
         string responseBody = await reader.ReadToEndAsync();
 
         Assert.Equal("application/json", context.Response.ContentType);
-        Assert.Equal("{\"status\":\"ok\"}", responseBody);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.Equal("{\"status\":\"ok\",\"runtimeLevel\":\"Run\"}", responseBody);
+    }
+
+    /// <summary>
+    /// Verifies that liveness reports a failure when Umbraco did not reach the running runtime level.
+    /// The smoke routes answer from the pre-pipeline filter, so they stay reachable while Umbraco is
+    /// stopped in a failed boot; without this check a host started against a database belonging to
+    /// another major would report itself as healthy.
+    /// </summary>
+    /// <param name="runtimeLevel">A runtime level that must not be reported as healthy.</param>
+    [Theory]
+    [InlineData(RuntimeLevel.BootFailed)]
+    [InlineData(RuntimeLevel.Upgrade)]
+    [InlineData(RuntimeLevel.Install)]
+    [InlineData(RuntimeLevel.Unknown)]
+    public async Task InvokeAsync_DevelopmentHealthRequest_NonRunningRuntimeLevel_ReturnsServiceUnavailable(
+        RuntimeLevel runtimeLevel)
+    {
+        var middleware = new AzureBlobSmokeTestsMiddleware(
+            new GuardAzureBlobFileSystemProvider(),
+            new TestHostEnvironment(Environments.Development),
+            new GuardHttpClientFactory(),
+            NullLogger<AzureBlobSmokeTestsMiddleware>.Instance);
+        using ServiceProvider requestServices = new ServiceCollection()
+            .AddSingleton<IRuntimeState>(new TestRuntimeState(runtimeLevel))
+            .BuildServiceProvider();
+        var context = new DefaultHttpContext
+        {
+            RequestServices = requestServices
+        };
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/smoke/health";
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, _ => Task.CompletedTask);
+
+        context.Response.Body.Position = 0;
+        using var reader = new StreamReader(context.Response.Body, Encoding.UTF8);
+        string responseBody = await reader.ReadToEndAsync();
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        Assert.Equal($"{{\"status\":\"unavailable\",\"runtimeLevel\":\"{runtimeLevel}\"}}", responseBody);
+    }
+
+    /// <summary>
+    /// Verifies that liveness fails closed when the runtime state service cannot be resolved at all.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_DevelopmentHealthRequest_MissingRuntimeState_ReturnsServiceUnavailable()
+    {
+        var middleware = new AzureBlobSmokeTestsMiddleware(
+            new GuardAzureBlobFileSystemProvider(),
+            new TestHostEnvironment(Environments.Development),
+            new GuardHttpClientFactory(),
+            NullLogger<AzureBlobSmokeTestsMiddleware>.Instance);
+        using ServiceProvider requestServices = new ServiceCollection().BuildServiceProvider();
+        var context = new DefaultHttpContext
+        {
+            RequestServices = requestServices
+        };
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/smoke/health";
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, _ => Task.CompletedTask);
+
+        context.Response.Body.Position = 0;
+        using var reader = new StreamReader(context.Response.Body, Encoding.UTF8);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        Assert.Equal("{\"status\":\"unavailable\",\"runtimeLevel\":\"Unknown\"}", await reader.ReadToEndAsync());
     }
 
     /// <summary>

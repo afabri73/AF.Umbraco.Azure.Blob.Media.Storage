@@ -111,7 +111,7 @@ Smoke routes intentionally fall through to the remaining pipeline outside Develo
 
 Routes:
 
-- `GET /smoke/health`
+- `GET /smoke/health` - reports the Umbraco runtime level; `503` unless it reached `Run`
 - `GET /smoke/debug-test`
 - `POST /smoke/media-upload`
 - `POST /smoke/image-transform`
@@ -147,7 +147,7 @@ Environment overrides:
 | Umbraco 17 | `UMBRACO_17_FOR_PACKAGES` |
 | Umbraco 18 | `UMBRACO_18_FOR_PACKAGES` |
 
-Never reuse one of these databases for another major. Umbraco applies schema and content migrations during startup, and downgrading the resulting database is not supported. Unattended upgrade is disabled everywhere: every compatibility host sets `Umbraco:CMS:Unattended:UpgradeUnattended` to `false` in both `appsettings.json` and `appsettings.Local.json`, and the generated smoke configuration sets the same value explicitly. The value is never left to the Umbraco default, so an enabled value reintroduced in another configuration layer cannot survive. Unattended install still populates an empty database, while a database created by another major makes the host fail to boot instead of being migrated in place. The same protection applies when a host is started manually from VS Code. When `UMBRACO_DB_DSN` is missing, the script exits before creating local configuration and reports the recommended database for the selected host.
+Never reuse one of these databases for another major. Umbraco applies schema and content migrations during startup, and downgrading the resulting database is not supported. Unattended upgrade is disabled everywhere: every compatibility host sets `Umbraco:CMS:Unattended:UpgradeUnattended` to `false` in both `appsettings.json` and `appsettings.Local.json`, and the generated smoke configuration sets the same value explicitly. The value is never left to the Umbraco default, so an enabled value reintroduced in another configuration layer cannot survive. Unattended install still populates an empty database, while a database created by another major is never migrated in place: Umbraco's migration plan refuses the unsupported source state and the runtime stops in `BootFailed`. The host process keeps listening, and every request routed through Umbraco answers `500`, so check `/smoke/health` - it reports the runtime level and returns `503` unless Umbraco reached `Run`. The same protection applies when a host is started manually from VS Code. When `UMBRACO_DB_DSN` is missing, the script exits before creating local configuration and reports the recommended database for the selected host.
 
 The script requires `curl`, `dotnet`, and `jq` and restores any pre-existing `appsettings.Local.json` when it exits. Validate its database safeguards with:
 
