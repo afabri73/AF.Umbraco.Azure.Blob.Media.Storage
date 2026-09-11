@@ -7,6 +7,7 @@ Audit date: 2026-09-11.
 Command:
 
 ```bash
+dotnet list src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj package --vulnerable --include-transitive
 dotnet list src/AF.Umbraco.Azure.Blob.Media.Storage.sln package --vulnerable --include-transitive
 ```
 
@@ -52,18 +53,22 @@ This choice does not change what a consumer installs, and it is not a security m
 
 `Azure.Identity` 1.21.0 is referenced only by the test project for the opt-in Managed Identity integration test. The current NuGet audit reports no advisory for that direct test dependency.
 
+`Umbraco.Cms.Web.Common` is also declared by the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, which needs its pipeline types. That project is never packed, so the declaration is not part of what a consumer installs.
+
 ## Compatibility Hosts
 
 The host projects use the latest stable patch available for each supported Umbraco major at the audit date:
 
-| Host | Umbraco CMS |
-|---|---:|
-| 15.x | 15.4.4 |
-| 16.x | 16.5.1 |
-| 17.x | 17.6.2 |
-| 18.x | 18.1.1 |
+| Host | Umbraco CMS | Advisories on the host graph |
+|---|---:|---|
+| 15.x | 15.4.4 | `Umbraco.Cms` (GHSA-54mj-vcvj-q3v5, moderate), `MessagePack`, `SQLitePCLRaw.lib.e_sqlite3`, `MailKit`, `MimeKit`, `SixLabors.ImageSharp` |
+| 16.x | 16.5.1 | `Umbraco.Cms` (GHSA-vr9v-27gg-qgx4, moderate), `MessagePack`, `SQLitePCLRaw.lib.e_sqlite3`, `Microsoft.Build.Tasks.Core`, `MailKit`, `MimeKit` |
+| 17.x | 17.6.2 | none |
+| 18.x | 18.1.1 | none |
 
-Umbraco 15.4.4 and 16.5.1 still inherit published advisories. Eliminating every warning would require dropping those supported majors or overriding their dependency graphs without upstream compatibility guarantees.
+Umbraco 17 and 18 report a clean graph. Umbraco 15.4.4 and 16.5.1 still inherit published advisories, including one on `Umbraco.Cms` itself: both are already the latest stable patch of their major, so no upstream patch resolves them. Eliminating every warning would require dropping those supported majors or overriding their dependency graphs without upstream compatibility guarantees, so neither is applied.
+
+These advisories affect the compatibility hosts used for verification, not the published package, whose own graph is listed above.
 
 ## Release Decision
 

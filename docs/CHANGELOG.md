@@ -9,6 +9,8 @@ All changes in this section are planned for the future `2.0.0` release. The publ
 - Corrected the testing and development guides, which stated that such a host fails to boot: the host process starts and keeps listening, while Umbraco stops in `BootFailed` and answers `500` on every request routed through it.
 - Added regression coverage for every non-running runtime level and for an unresolvable runtime state.
 
+- Refreshed the dependency audit snapshot, which now records the advisories inherited by each compatibility host and states that Umbraco 17 and 18 report a clean graph.
+
 - Moved the smoke middleware and its pipeline filter out of the package and into the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, referenced by the compatibility hosts and never packed. **Breaking:** the public type `AzureBlobSmokeTestsMiddleware` is no longer published, `AzureBlobComposer` is now the only public type, and the package ships runtime code only.
 - Removed every reference to `Umbraco.Cms.Web.Common` from the package, which no longer needs it at compile time either.
 - Verified through its public API only: the smoke project reaches the package the same way a consumer does, so the procedure now proves that the published surface is sufficient.
