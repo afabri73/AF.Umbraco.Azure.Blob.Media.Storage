@@ -82,7 +82,7 @@ they start correctly.
 The `build all hosts` task is also the default build task, so it runs on the Run Build Task
 shortcut. Per-project build tasks remain available for the IIS Express configurations and for
 manual builds.
-Every task writes its own MSBuild log pair under the git-ignored `artifacts/msbuild/` folder, with
+Every task writes its own MSBuild log pair under the git-ignored `_artifacts/msbuild/` folder, with
 `verbosity=minimal` for the text log: warnings and errors are preserved, while the full detail
 stays in the companion `.binlog`, which is compressed and readable with the MSBuild Structured Log
 Viewer. Diagnostic verbosity is not used because it produces text logs of roughly 260 MB per
@@ -172,7 +172,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current published release version is `1.0.0`. Pending changes are planned for `2.0.0`; use the exact generated package version when running the verifier after that release is explicitly prepared.
+The current published release version is `2.0.0`. Use the exact generated package version when running the verifier.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

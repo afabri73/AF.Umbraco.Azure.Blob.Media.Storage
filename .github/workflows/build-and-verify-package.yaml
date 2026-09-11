@@ -1,4 +1,6 @@
-name: Build Release to NuGet
+# This workflow validates the solution and the generated package. It never publishes to NuGet:
+# there is no push step and no API key. Publication to nuget.org is a manual, deliberate action.
+name: Build and Verify Package
 
 on:
   pull_request:
@@ -17,7 +19,7 @@ env:
   PACKAGE_OUTPUT_DIRECTORY: output
 
 jobs:
-  build-pack:
+  build-and-verify:
     runs-on: ubuntu-latest
 
     steps:

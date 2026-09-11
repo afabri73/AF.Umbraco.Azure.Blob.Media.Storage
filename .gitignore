@@ -109,7 +109,6 @@ src/Umbraco.Cms.16.x/appsettings-schema.Umbraco.StorageProviders.AzureBlob.json
 src/Umbraco.Cms.15.x/appsettings-schema.Umbraco.StorageProviders.AzureBlob.json
 
 # custom folders for local-only data
-artifacts/
 _artifacts/
 backlogs/
 _backlogs/

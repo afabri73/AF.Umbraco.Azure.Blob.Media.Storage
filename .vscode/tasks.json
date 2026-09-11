@@ -11,8 +11,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/artifacts/msbuild/Solution.binlog",
-        "/flp:logfile=${workspaceFolder}/artifacts/msbuild/Solution.log;verbosity=minimal"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Solution.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Solution.log;verbosity=minimal"
       ],
       "group": {
         "kind": "build",
@@ -36,8 +36,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.15.x.binlog",
-        "/flp:logfile=${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.15.x.log;verbosity=minimal"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.15.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.15.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {
@@ -57,8 +57,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.16.x.binlog",
-        "/flp:logfile=${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.16.x.log;verbosity=minimal"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.16.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.16.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {
@@ -78,8 +78,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.17.x.binlog",
-        "/flp:logfile=${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.17.x.log;verbosity=minimal"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.17.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.17.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {
@@ -99,8 +99,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.18.x.binlog",
-        "/flp:logfile=${workspaceFolder}/artifacts/msbuild/Umbraco.Cms.18.x.log;verbosity=minimal"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.18.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.18.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {

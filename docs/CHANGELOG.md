@@ -1,19 +1,26 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - 2026-09-11
 
-All changes in this section are planned for the future `2.0.0` release. The published package version remains `1.0.0` until the release is explicitly prepared. The target is a major version because `AzureBlobSmokeTestsMiddleware`, a public type in `1.0.0`, is no longer published.
+### Breaking changes
+
+- The public type `AzureBlobSmokeTestsMiddleware` is no longer published. Diagnostic smoke support moved to the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, which is never packed, so `AzureBlobComposer` is now the only public type of the package and the package ships runtime code only. Hosts that referenced the middleware must reference that project instead; installations that only rely on auto-composition are unaffected.
+
+### Changes
 
 - Reported the Umbraco runtime level from the smoke liveness route, which now answers `503` unless Umbraco reached `Run`. The smoke routes are served by the pre-pipeline filter, so they stayed reachable - and answered `ok` - while Umbraco was stopped in a failed boot.
 - Required the running runtime level in the smoke script before any further check, so a host started against a database belonging to another Umbraco major is reported as a failure instead of passing liveness, diagnostics, and media upload.
 - Corrected the testing and development guides, which stated that such a host fails to boot: the host process starts and keeps listening, while Umbraco stops in `BootFailed` and answers `500` on every request routed through it.
 - Added regression coverage for every non-running runtime level and for an unresolvable runtime state.
 
+- Renamed the CI workflow from `build-release-to-nuget.yaml` to `build-and-verify-package.yaml`. The former name suggested that it published the package to NuGet, while it only validates the solution and the generated package; publication remains a manual action.
+- Consolidated local build and packaging artifacts under the single git-ignored `_artifacts/` folder.
+
+- Documented that Managed Identity support has not been verified end to end against a live Azure Storage account with RBAC for this release.
 - Refreshed the dependency audit snapshot, which now records the advisories inherited by each compatibility host and states that Umbraco 17 and 18 report a clean graph.
 
-- Moved the smoke middleware and its pipeline filter out of the package and into the repository-only `AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests` project, referenced by the compatibility hosts and never packed. **Breaking:** the public type `AzureBlobSmokeTestsMiddleware` is no longer published, `AzureBlobComposer` is now the only public type, and the package ships runtime code only.
+- Verified the package through its public API only: the smoke project reaches it the same way a consumer does, so the smoke procedure now also proves that the published surface is sufficient.
 - Removed every reference to `Umbraco.Cms.Web.Common` from the package, which no longer needs it at compile time either.
-- Verified through its public API only: the smoke project reaches the package the same way a consumer does, so the procedure now proves that the published surface is sufficient.
 - Failed the package verifier when a smoke type is found in the published assembly.
 - Restored the package verifier into a throwaway packages folder. A copy of the same version in the global NuGet cache was resolved instead of the artifact under test, so the verifier could report a stale package as valid.
 
@@ -25,7 +32,7 @@ All changes in this section are planned for the future `2.0.0` release. The publ
 
 - Added the `All hosts` VS Code compound that starts the four Kestrel compatibility hosts in one action, each with its own debug session.
 - Replaced the per-project pre-launch builds of the compound configurations with a single solution build task, removing the non-deterministic failures caused by parallel builds of the shared package project.
-- Moved every MSBuild log to a distinct git-ignored file pair under `artifacts/msbuild/` and lowered text-log verbosity to `minimal`.
+- Moved every MSBuild log to a distinct git-ignored file pair under `_artifacts/msbuild/` and lowered text-log verbosity to `minimal`.
 - Promoted the solution build task to default build task, so the Run Build Task shortcut builds every host instead of a single compatibility host.
 - Documented the multi-host debug workflow, its prerequisites, and the expected verification steps in the development guide.
 

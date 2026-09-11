@@ -129,7 +129,7 @@ dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.
 scripts/verify-package.sh output/AF.Umbraco.Azure.Blob.Media.Storage.<version>.nupkg
 ```
 
-The verifier checks the package ID, dependency ranges, README, XML documentation, assemblies for .NET 9 and .NET 10, expected runtime types, and loading from a minimal consumer on both target frameworks. CI performs this ephemeral package verification on pull requests and `main`; only manually dispatched runs upload the artifact.
+The verifier checks the package ID, dependency ranges, README, XML documentation, assemblies for .NET 9 and .NET 10, expected runtime types, and loading from a minimal consumer on both target frameworks. The [`Build and Verify Package`](../.github/workflows/build-and-verify-package.yaml) workflow performs this ephemeral package verification on pull requests and `main`; only manually dispatched runs upload the artifact. That workflow never publishes to NuGet: it has no push step and no API key, and publication to nuget.org stays a manual, deliberate action.
 
 Before publishing:
 

@@ -25,7 +25,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Brand", "Brand", "{0046133B
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "NuGet", "NuGet", "{C73BFE26-EB12-B5E6-9A0F-B092218E95F2}"
 	ProjectSection(SolutionItems) = preProject
-		..\.github\workflows\build-release-to-nuget.yaml = ..\.github\workflows\build-release-to-nuget.yaml
+		..\.github\workflows\build-and-verify-package.yaml = ..\.github\workflows\build-and-verify-package.yaml
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Umbraco.Cms.15.x", "Umbraco.Cms.15.x\Umbraco.Cms.15.x.csproj", "{AD16BB7A-5EF8-4F55-AFC2-089CB64FA935}"

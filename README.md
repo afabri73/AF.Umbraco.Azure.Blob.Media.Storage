@@ -41,8 +41,19 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 1.0.0
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 2.0.0
 ```
+
+### Upgrading from 1.0.0
+
+`2.0.0` is a major release because the public type `AzureBlobSmokeTestsMiddleware` is no longer
+published: diagnostic smoke support moved out of the package and `AzureBlobComposer` is now its only
+public type.
+
+Installations that rely on auto-composition - the documented and expected usage - need no change: the
+composer, configuration keys, startup modes, and retention behaviour are unchanged. Only a host that
+referenced the smoke middleware directly in its own code will fail to compile; that host must drop the
+reference, since the middleware now lives in a repository-only project that is not distributed.
 
 ## Build and Test
 
@@ -189,6 +200,11 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
 ```
 
 ## Managed Identity
+
+> **Verification status.** Managed Identity support is covered by unit tests and by the startup
+> validation paths, but the opt-in end-to-end verification against a live Azure Storage account with
+> RBAC has not been run for this release. Validate it in your own environment before relying on
+> passwordless authentication in production. The procedure is documented in [Testing](docs/TESTING.md).
 
 For passwordless Azure deployments, add the `Azure.Identity` package to the Umbraco host, set each `ConnectionString` value to the Blob service URI, for example `https://myaccount.blob.core.windows.net`, and configure the official provider client factory with an Azure Identity credential:
 
