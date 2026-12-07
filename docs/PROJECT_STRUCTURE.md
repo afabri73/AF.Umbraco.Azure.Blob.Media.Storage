@@ -31,8 +31,6 @@ Primary runtime folders:
   - shared normalization for the effective ImageSharp cache root and startup mode
 - `Middlewares/`
   - optional smoke test middleware
-- `Resources/`
-  - localization resources for package messages
 
 Additional notes:
 

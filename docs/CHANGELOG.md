@@ -18,6 +18,7 @@
 - Updated the test project to `xunit.runner.visualstudio` 4.0.2.
 - Updated the test project to `coverlet.collector` 10.1.1.
 - Refreshed the dependency audit snapshot, which now also records the `System.Security.Cryptography.Pkcs` advisory inherited from the lowest supported Umbraco dependency graph.
+- Removed the unused `Resources/AzureBlobFileSystem*.resx` files. No code read them, but they were compiled into satellite assemblies shipped in the package.
 
 ## 2.0.0 - 2026-09-11
 
