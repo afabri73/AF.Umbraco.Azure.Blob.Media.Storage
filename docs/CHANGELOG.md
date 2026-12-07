@@ -13,6 +13,7 @@
 - Paused cache-retention cleanup with a warning, instead of stopping the host, when an invalid value is loaded through configuration reload at runtime.
 - Added regression coverage for malformed retention values at startup and at runtime.
 - Updated the Umbraco 17 compatibility host to Umbraco CMS 17.8.2 with the official Azure Blob providers 17.2.0.
+- Updated the Umbraco 18 compatibility host to Umbraco CMS 18.3.2 with the official Azure Blob providers 18.1.0.
 
 ## 2.0.0 - 2026-09-11
 
