@@ -30,7 +30,7 @@ internal sealed class TestRuntimeState(RuntimeLevel level) : IRuntimeState
     public SemVersion SemanticVersion => new(15, 0, 0);
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, object?> StartupState => new Dictionary<string, object?>();
+    public IReadOnlyDictionary<string, object> StartupState => new Dictionary<string, object>();
 
     /// <inheritdoc />
     public Version Version => new(15, 0, 0);
