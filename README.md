@@ -144,6 +144,8 @@ Behavior:
 
 Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob, and the active sweep stops if lease renewal fails. Each sweep is bounded by `MaxBlobsPerSweep` and logs scanned, deleted, failed, limit, and duration values. When a sweep reaches `MaxBlobsPerSweep`, it stores its listing position on the coordination blob, and the next sweep, on any instance, resumes from there about five minutes later instead of starting again from the beginning. Large caches are therefore covered in bounded batches.
 
+A value that cannot be converted to its type, such as `"NumberOfDays": "ninety"`, blocks application startup. When such a value is introduced while the application runs, cleanup pauses with a warning and resumes after the configuration is corrected.
+
 ## Storage Layout
 
 Recommended setup: separate containers.

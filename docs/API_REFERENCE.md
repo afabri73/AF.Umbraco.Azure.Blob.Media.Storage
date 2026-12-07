@@ -51,6 +51,8 @@ Responsibilities:
 - reads `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`
 - applies normal mode retention (`Enabled`, `NumberOfDays`) with the age clamped to `1`-`36500` days
 - applies test mode retention (`TestModeEnable`, `TestModeSweepSeconds`, `TestModeMaxAgeMinutes`)
+- validates the retention section at startup and blocks startup when a value cannot be converted to its type
+- pauses cleanup with a warning, instead of stopping the host, when an invalid value is loaded at runtime
 - bounds each sweep through `MaxBlobsPerSweep` and resumes the next sweep from the listing position stored on the coordination blob
 - applies randomized scheduling through `SweepJitterSeconds`
 - deletes expired cache blobs only under the effective ImageSharp `ContainerRootPath`

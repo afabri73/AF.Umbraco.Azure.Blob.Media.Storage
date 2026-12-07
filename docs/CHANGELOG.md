@@ -9,6 +9,9 @@
 - Scheduled the next sweep about five minutes after one that stopped at the limit, instead of after the full 12-hour interval, so a large backlog is drained in bounded batches.
 - Added a `Resumed` value to the sweep completion log.
 - Added unit and Azurite regression coverage for resumable sweeps with real service markers, cursor storage across lease reacquisition, and rejected cursors.
+- Blocked application startup with a critical log when a cache-retention value cannot be converted to its type. Previously the background cleanup service threw on such a value and, with the default host behavior, stopped the application after startup.
+- Paused cache-retention cleanup with a warning, instead of stopping the host, when an invalid value is loaded through configuration reload at runtime.
+- Added regression coverage for malformed retention values at startup and at runtime.
 
 ## 2.0.0 - 2026-09-11
 

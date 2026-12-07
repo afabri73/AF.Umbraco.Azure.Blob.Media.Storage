@@ -326,6 +326,47 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
         Assert.Null(leaseCoordinator.LeaseHandle.StoredCursor);
     }
 
+    /// <summary>
+    /// Verifies that a malformed retention value blocks startup with a clear failure instead of stopping the host later.
+    /// </summary>
+    [Fact]
+    public async Task StartAsync_MalformedRetentionValue_BlocksStartup()
+    {
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            new RecordingBlobContainerClient([]),
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:Enabled"] = "true",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:NumberOfDays"] = "ninety"
+            });
+
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.StartAsync(CancellationToken.None));
+
+        Assert.Contains("NumberOfDays", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that a malformed value reloaded at runtime pauses cleanup instead of throwing.
+    /// </summary>
+    [Fact]
+    public void TryResolveSettings_MalformedRetentionValue_ReturnsFalseWithoutThrowing()
+    {
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            new RecordingBlobContainerClient([]),
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:MaxBlobsPerSweep"] = "many"
+            });
+
+        bool resolved = service.TryResolveSettings(out AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings? settings);
+
+        Assert.False(resolved);
+        Assert.Null(settings);
+    }
+
     private static AzureBlobCacheRetentionCleanupHostedService CreateService(
         RecordingBlobContainerClient containerClient,
         IAzureBlobRetentionLeaseCoordinator leaseCoordinator,

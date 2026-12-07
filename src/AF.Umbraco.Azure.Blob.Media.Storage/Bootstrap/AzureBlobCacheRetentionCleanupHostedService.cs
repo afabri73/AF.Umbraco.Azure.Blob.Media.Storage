@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using AF.Umbraco.Azure.Blob.Media.Storage.Configuration;
@@ -45,6 +46,31 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     private DateTimeOffset _nextRetentionSweepUtc = DateTimeOffset.MinValue;
 
     /// <summary>
+    /// Validates the cache-retention settings and starts the background cleanup loop.
+    /// </summary>
+    /// <param name="cancellationToken">The token that cancels startup.</param>
+    /// <returns>A task that completes after the background loop has been started.</returns>
+    /// <exception cref="InvalidOperationException">A cache-retention setting cannot be converted to its expected type.</exception>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _ = ResolveSettings();
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogCritical(
+                ex,
+                "{LogPrefix} Invalid cache retention configuration in section '{SectionPath}:CacheRetention'. Application startup is blocked.",
+                LogPrefix,
+                ImageSharpSectionPath);
+            throw;
+        }
+
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Runs the background cleanup loop until application shutdown.
     /// </summary>
     /// <param name="stoppingToken">Cancellation token.</param>
@@ -54,7 +80,12 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            CacheRetentionRuntimeSettings settings = ResolveSettings();
+            if (!TryResolveSettings(out CacheRetentionRuntimeSettings? settings))
+            {
+                await Task.Delay(RetryOnError, stoppingToken).ConfigureAwait(false);
+                continue;
+            }
+
             if (!settings.Enabled)
             {
                 await Task.Delay(DefaultDisabledPoll, stoppingToken).ConfigureAwait(false);
@@ -75,6 +106,31 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             }
 
             await CleanupExpiredCacheIfNeededAsync(settings, stoppingToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Resolves the current settings without letting a configuration reloaded at runtime stop the host.
+    /// </summary>
+    /// <param name="settings">The resolved settings when the configuration is valid.</param>
+    /// <returns><see langword="true"/> when the settings were resolved; otherwise <see langword="false"/>.</returns>
+    internal bool TryResolveSettings([NotNullWhen(true)] out CacheRetentionRuntimeSettings? settings)
+    {
+        try
+        {
+            settings = ResolveSettings();
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(
+                ex,
+                "{LogPrefix} Cache retention cleanup paused because section '{SectionPath}:CacheRetention' contains an invalid value. The configuration is read again in {RetryDelay}.",
+                LogPrefix,
+                ImageSharpSectionPath,
+                RetryOnError);
+            settings = null;
+            return false;
         }
     }
 

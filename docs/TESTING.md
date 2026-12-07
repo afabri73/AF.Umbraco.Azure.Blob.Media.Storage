@@ -25,10 +25,11 @@ The current regression suite verifies:
 - missing-container and Azure `403` error propagation;
 - bounded retention sweeps, distributed-lease contention and loss, lock exclusion, per-blob failure isolation, and cancellation;
 - resumable retention sweeps across instances, stored-cursor encoding, and restart after a rejected cursor;
+- startup blocking and runtime pausing for malformed retention values;
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus HMAC-aware `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The storage-independent suite currently runs 56 tests on each target framework. Four additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
+The storage-independent suite currently runs 58 tests on each target framework. Four additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
 
 ## Azurite Lease Regressions
 

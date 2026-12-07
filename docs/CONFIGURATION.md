@@ -68,6 +68,8 @@ Configuration path:
 
 The section and all its keys are optional. When the section is omitted, normal retention cleanup remains disabled.
 
+A value that cannot be converted to its type, such as `"NumberOfDays": "ninety"`, blocks application startup. When such a value is introduced while the application runs, cleanup pauses with a warning and resumes after the configuration is corrected.
+
 | Key | Required | Default | Validation |
 | --- | --- | --- | --- |
 | `Enabled` | No | `false` | Boolean. |
