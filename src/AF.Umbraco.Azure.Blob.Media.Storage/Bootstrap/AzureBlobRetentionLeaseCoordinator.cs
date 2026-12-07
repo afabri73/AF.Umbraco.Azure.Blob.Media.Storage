@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure;
@@ -36,6 +38,21 @@ internal interface IAzureBlobRetentionLease : IAsyncDisposable
     /// Gets a token that is cancelled when renewal fails and the active sweep must stop.
     /// </summary>
     CancellationToken LeaseLostToken { get; }
+
+    /// <summary>
+    /// Reads the listing position where the previous bounded sweep stopped.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The stored continuation token, or <see langword="null"/> when the next sweep starts from the beginning.</returns>
+    Task<string?> ReadSweepCursorAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the listing position where the next bounded sweep must resume.
+    /// </summary>
+    /// <param name="cursor">The continuation token, or <see langword="null"/> to restart from the beginning.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes after the cursor has been stored under the active lease.</returns>
+    Task WriteSweepCursorAsync(string? cursor, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -72,7 +89,7 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
         try
         {
             await leaseClient.AcquireAsync(LeaseDuration, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return new RenewableBlobLease(leaseClient, logger);
+            return new RenewableBlobLease(leaseBlobClient, leaseClient, logger);
         }
         catch (RequestFailedException ex) when (IsLeaseAcquisitionContention(ex))
         {
@@ -103,22 +120,86 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
     internal static bool IsLeaseAcquisitionContention(RequestFailedException exception) =>
         exception.Status == 409 && exception.ErrorCode == BlobErrorCode.LeaseAlreadyPresent.ToString();
 
+    /// <summary>
+    /// Gets the metadata key that stores the base64-encoded sweep continuation token on the lease blob.
+    /// </summary>
+    internal const string SweepCursorMetadataKey = "afsweepcursor";
+
+    /// <summary>
+    /// Encodes a continuation token so that it is always a valid ASCII metadata value.
+    /// </summary>
+    /// <param name="cursor">The continuation token.</param>
+    /// <returns>The encoded metadata value.</returns>
+    internal static string EncodeSweepCursor(string cursor) => Convert.ToBase64String(Encoding.UTF8.GetBytes(cursor));
+
+    /// <summary>
+    /// Decodes a stored continuation token and ignores values that cannot be decoded.
+    /// </summary>
+    /// <param name="value">The stored metadata value.</param>
+    /// <returns>The continuation token, or <see langword="null"/> when no valid cursor is stored.</returns>
+    internal static string? DecodeSweepCursor(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        try
+        {
+            string cursor = Encoding.UTF8.GetString(Convert.FromBase64String(value));
+            return string.IsNullOrWhiteSpace(cursor) ? null : cursor;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
     private sealed class RenewableBlobLease : IAzureBlobRetentionLease
     {
+        private readonly BlobClient _leaseBlobClient;
         private readonly BlobLeaseClient _leaseClient;
         private readonly ILogger _logger;
         private readonly CancellationTokenSource _leaseLostCancellation = new();
         private readonly CancellationTokenSource _renewalCancellation = new();
         private readonly Task _renewalTask;
 
-        public RenewableBlobLease(BlobLeaseClient leaseClient, ILogger logger)
+        public RenewableBlobLease(BlobClient leaseBlobClient, BlobLeaseClient leaseClient, ILogger logger)
         {
+            _leaseBlobClient = leaseBlobClient;
             _leaseClient = leaseClient;
             _logger = logger;
             _renewalTask = RenewUntilReleasedAsync(_renewalCancellation.Token);
         }
 
         public CancellationToken LeaseLostToken => _leaseLostCancellation.Token;
+
+        public async Task<string?> ReadSweepCursorAsync(CancellationToken cancellationToken)
+        {
+            Response<BlobProperties> properties = await _leaseBlobClient
+                .GetPropertiesAsync(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+
+            return properties.Value.Metadata.TryGetValue(SweepCursorMetadataKey, out string? value)
+                ? DecodeSweepCursor(value)
+                : null;
+        }
+
+        public async Task WriteSweepCursorAsync(string? cursor, CancellationToken cancellationToken)
+        {
+            Dictionary<string, string> metadata = new(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(cursor))
+            {
+                metadata[SweepCursorMetadataKey] = EncodeSweepCursor(cursor);
+            }
+
+            await _leaseBlobClient
+                .SetMetadataAsync(
+                    metadata,
+                    new BlobRequestConditions { LeaseId = _leaseClient.LeaseId },
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         public async ValueTask DisposeAsync()
         {

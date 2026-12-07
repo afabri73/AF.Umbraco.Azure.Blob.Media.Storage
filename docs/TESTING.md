@@ -24,14 +24,15 @@ The current regression suite verifies:
 - provider-client reuse and `CreateIfMissing`/`ValidateOnly` startup behavior;
 - missing-container and Azure `403` error propagation;
 - bounded retention sweeps, distributed-lease contention and loss, lock exclusion, per-blob failure isolation, and cancellation;
+- resumable retention sweeps across instances, stored-cursor encoding, and restart after a rejected cursor;
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus HMAC-aware `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The storage-independent suite currently runs 47 tests on each target framework. Two additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
+The storage-independent suite currently runs 56 tests on each target framework. Four additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
 
 ## Azurite Lease Regressions
 
-The opt-in integration tests create uniquely named temporary containers. One test keeps the first retention lease active and verifies that a competing coordinator returns without a lease, leaves the owner uninterrupted, and emits no operational warning or error. The other test breaks the lease externally, waits for renewal failure, verifies that lease loss is signalled, and confirms safe reacquisition by another coordinator. Each temporary container is deleted in a `finally` block.
+The opt-in integration tests create uniquely named temporary containers. One test keeps the first retention lease active and verifies that a competing coordinator returns without a lease, leaves the owner uninterrupted, and emits no operational warning or error. A second test breaks the lease externally, waits for renewal failure, verifies that lease loss is signalled, and confirms safe reacquisition by another coordinator. A third test stores and clears the sweep cursor on the lease blob across lease reacquisition. A fourth test runs successive bounded sweeps with real service continuation markers and verifies that every expired cache blob is deleted while the coordination blob and blobs outside the cache prefix are preserved. Each temporary container is deleted in a `finally` block.
 
 Provide an Azurite connection string and run the test on both target frameworks:
 

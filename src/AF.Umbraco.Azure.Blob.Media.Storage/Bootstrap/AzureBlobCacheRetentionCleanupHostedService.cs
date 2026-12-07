@@ -38,6 +38,8 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     private const int MaximumSweepJitterSeconds = 3_600;
     private static readonly TimeSpan DefaultDisabledPoll = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan RetryOnError = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan BacklogSweepDelay = TimeSpan.FromMinutes(5);
+    private const int MaximumListingPageSize = 5_000;
 
     private readonly SemaphoreSlim _retentionSweepLock = new(1, 1);
     private DateTimeOffset _nextRetentionSweepUtc = DateTimeOffset.MinValue;
@@ -169,10 +171,12 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             using CancellationTokenSource sweepCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
                 retentionLease.LeaseLostToken);
+            bool backlogRemaining;
             try
             {
-                await SweepExpiredBlobsAsync(
+                backlogRemaining = await SweepExpiredBlobsAsync(
                     containerClient,
+                    retentionLease,
                     settings,
                     cachePrefix,
                     leaseBlobName,
@@ -189,9 +193,14 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 return;
             }
 
+            // A sweep that stopped at MaxBlobsPerSweep resumes soon from its stored cursor, so a large cache is
+            // covered in bounded steps instead of waiting a full interval between batches.
+            TimeSpan nextDelay = backlogRemaining && BacklogSweepDelay < settings.SweepInterval
+                ? BacklogSweepDelay
+                : settings.SweepInterval;
             _nextRetentionSweepUtc = CalculateNextSweep(
                 DateTimeOffset.UtcNow,
-                settings.SweepInterval,
+                nextDelay,
                 settings.SweepJitterSeconds);
         }
         catch (OperationCanceledException)
@@ -213,8 +222,19 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         }
     }
 
-    private async Task SweepExpiredBlobsAsync(
+    /// <summary>
+    /// Deletes expired blobs from the cache prefix, resuming where the previous bounded sweep stopped.
+    /// </summary>
+    /// <param name="containerClient">The ImageSharp container client.</param>
+    /// <param name="retentionLease">The active lease that stores the sweep cursor.</param>
+    /// <param name="settings">The effective retention settings.</param>
+    /// <param name="cachePrefix">The listing prefix of the cache root.</param>
+    /// <param name="leaseBlobName">The coordination blob, which is never deleted.</param>
+    /// <param name="cancellationToken">The token cancelled on shutdown or lease loss.</param>
+    /// <returns><see langword="true"/> when the scan limit stopped the sweep before the end of the listing.</returns>
+    private async Task<bool> SweepExpiredBlobsAsync(
         BlobContainerClient containerClient,
+        IAzureBlobRetentionLease retentionLease,
         CacheRetentionRuntimeSettings settings,
         string cachePrefix,
         string leaseBlobName,
@@ -225,59 +245,87 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         int scannedCount = 0;
         int deletedCount = 0;
         int failedCount = 0;
-        bool scanLimitReached = false;
+        string? startCursor = await ReadSweepCursorAsync(retentionLease, cancellationToken).ConfigureAwait(false);
+        string? cursor = startCursor;
 
-        await foreach (BlobItem blob in containerClient.GetBlobsAsync(prefix: cachePrefix, cancellationToken: cancellationToken))
+        while (scannedCount < settings.MaxBlobsPerSweep)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (scannedCount >= settings.MaxBlobsPerSweep)
+            int pageSize = Math.Min(MaximumListingPageSize, settings.MaxBlobsPerSweep - scannedCount);
+            Page<BlobItem>? page;
+            try
             {
-                scanLimitReached = true;
+                page = await ReadPageAsync(containerClient, cachePrefix, cursor, pageSize, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (RequestFailedException ex) when (ex.Status == 400 && cursor is not null && scannedCount == 0)
+            {
+                // A stored cursor can become invalid, for example after the storage account changes. Restart the
+                // listing from the beginning instead of failing every future sweep.
+                logger.LogWarning(
+                    ex,
+                    "{LogPrefix} The stored cache retention cursor was rejected. The sweep restarts from the beginning of '{CachePrefix}'.",
+                    LogPrefix,
+                    cachePrefix);
+                cursor = null;
+                continue;
+            }
+
+            if (page is null)
+            {
+                cursor = null;
                 break;
             }
 
-            scannedCount++;
-            if (string.Equals(blob.Name, leaseBlobName, StringComparison.Ordinal))
+            // The service honors the page-size hint. When a page is larger anyway, the excess is skipped until the next
+            // full cycle so that a single sweep never exceeds MaxBlobsPerSweep.
+            foreach (BlobItem blob in page.Values)
             {
-                continue;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                if (scannedCount >= settings.MaxBlobsPerSweep)
+                {
+                    break;
+                }
 
-            DateTimeOffset? lastModified = blob.Properties.LastModified;
-            if (!lastModified.HasValue || lastModified.Value >= cutoff)
-            {
-                continue;
-            }
+                scannedCount++;
+                if (string.Equals(blob.Name, leaseBlobName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
-            try
-            {
-                Response<bool> result = await containerClient
-                    .DeleteBlobIfExistsAsync(blob.Name, DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken)
+                DateTimeOffset? lastModified = blob.Properties.LastModified;
+                if (!lastModified.HasValue || lastModified.Value >= cutoff)
+                {
+                    continue;
+                }
+
+                bool? deleted = await TryDeleteExpiredBlobAsync(containerClient, blob.Name, cancellationToken)
                     .ConfigureAwait(false);
-
-                if (result.Value)
+                if (deleted is null)
+                {
+                    failedCount++;
+                }
+                else if (deleted.Value)
                 {
                     deletedCount++;
                 }
             }
-            catch (OperationCanceledException)
+
+            cursor = string.IsNullOrEmpty(page.ContinuationToken) ? null : page.ContinuationToken;
+            if (cursor is null)
             {
-                throw;
+                break;
             }
-            catch (RequestFailedException ex)
-            {
-                failedCount++;
-                logger.LogWarning(
-                    ex,
-                    "{LogPrefix} Unable to delete expired ImageSharp cache blob '{BlobName}'.",
-                    LogPrefix,
-                    blob.Name);
-            }
+        }
+
+        bool scanLimitReached = cursor is not null;
+        if (!string.Equals(cursor, startCursor, StringComparison.Ordinal))
+        {
+            await WriteSweepCursorAsync(retentionLease, cursor, cancellationToken).ConfigureAwait(false);
         }
 
         stopwatch.Stop();
         logger.LogInformation(
-            "{LogPrefix} Azure Blob cache retention sweep completed. Container={ContainerName}; Prefix={CachePrefix}; Scanned={ScannedCount}; Deleted={DeletedCount}; Failed={FailedCount}; LimitReached={ScanLimitReached}; DurationMs={DurationMilliseconds}; MaxAge={MaxAge}.",
+            "{LogPrefix} Azure Blob cache retention sweep completed. Container={ContainerName}; Prefix={CachePrefix}; Scanned={ScannedCount}; Deleted={DeletedCount}; Failed={FailedCount}; LimitReached={ScanLimitReached}; Resumed={Resumed}; DurationMs={DurationMilliseconds}; MaxAge={MaxAge}.",
             LogPrefix,
             settings.ContainerName,
             cachePrefix,
@@ -285,8 +333,93 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             deletedCount,
             failedCount,
             scanLimitReached,
+            startCursor is not null,
             stopwatch.ElapsedMilliseconds,
             settings.MaxAge);
+
+        return scanLimitReached;
+    }
+
+    private static async Task<Page<BlobItem>?> ReadPageAsync(
+        BlobContainerClient containerClient,
+        string cachePrefix,
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await foreach (Page<BlobItem> page in containerClient
+            .GetBlobsAsync(prefix: cachePrefix, cancellationToken: cancellationToken)
+            .AsPages(cursor, pageSize)
+            .WithCancellation(cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return page;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Deletes one expired blob and isolates Azure failures so the sweep can continue.
+    /// </summary>
+    /// <returns><see langword="true"/> when deleted, <see langword="false"/> when already gone, or <see langword="null"/> on failure.</returns>
+    private async Task<bool?> TryDeleteExpiredBlobAsync(
+        BlobContainerClient containerClient,
+        string blobName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            Response<bool> result = await containerClient
+                .DeleteBlobIfExistsAsync(blobName, DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            return result.Value;
+        }
+        catch (RequestFailedException ex)
+        {
+            logger.LogWarning(
+                ex,
+                "{LogPrefix} Unable to delete expired ImageSharp cache blob '{BlobName}'.",
+                LogPrefix,
+                blobName);
+            return null;
+        }
+    }
+
+    private async Task<string?> ReadSweepCursorAsync(
+        IAzureBlobRetentionLease retentionLease,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await retentionLease.ReadSweepCursorAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (RequestFailedException ex)
+        {
+            logger.LogWarning(
+                ex,
+                "{LogPrefix} Unable to read the cache retention cursor. The sweep starts from the beginning of the cache.",
+                LogPrefix);
+            return null;
+        }
+    }
+
+    private async Task WriteSweepCursorAsync(
+        IAzureBlobRetentionLease retentionLease,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await retentionLease.WriteSweepCursorAsync(cursor, cancellationToken).ConfigureAwait(false);
+        }
+        catch (RequestFailedException ex)
+        {
+            logger.LogWarning(
+                ex,
+                "{LogPrefix} Unable to store the cache retention cursor. The next sweep resumes from the previous position.",
+                LogPrefix);
+        }
     }
 
     private static DateTimeOffset CalculateNextSweep(

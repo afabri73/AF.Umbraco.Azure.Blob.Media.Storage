@@ -52,4 +52,33 @@ public sealed class AzureBlobRetentionLeaseCoordinatorTests
 
         Assert.Equal(expected, result);
     }
+
+    /// <summary>
+    /// Verifies that continuation tokens survive the metadata encoding unchanged.
+    /// </summary>
+    /// <param name="cursor">The continuation token.</param>
+    [Theory]
+    [InlineData("cache/next.jpg")]
+    [InlineData("2!76!MDAwMDIzIWNhY2hlL2ltYWdlLmpwZyEwMDAwMjgh")]
+    [InlineData("marker with spaces/+=?&")]
+    public void SweepCursor_RoundTripsThroughMetadataEncoding(string cursor)
+    {
+        string encoded = AzureBlobRetentionLeaseCoordinator.EncodeSweepCursor(cursor);
+
+        Assert.All(encoded, character => Assert.True(char.IsAscii(character)));
+        Assert.Equal(cursor, AzureBlobRetentionLeaseCoordinator.DecodeSweepCursor(encoded));
+    }
+
+    /// <summary>
+    /// Verifies that missing or corrupt stored cursors restart the listing instead of failing the sweep.
+    /// </summary>
+    /// <param name="value">The stored metadata value.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not base64!")]
+    public void DecodeSweepCursor_MissingOrCorruptValue_ReturnsNull(string? value)
+    {
+        Assert.Null(AzureBlobRetentionLeaseCoordinator.DecodeSweepCursor(value));
+    }
 }

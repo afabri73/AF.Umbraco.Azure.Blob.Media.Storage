@@ -142,7 +142,7 @@ Behavior:
 - normal mode: deletes cache blobs older than `NumberOfDays` every 12 hours, plus randomized jitter
 - test mode: sweep/max-age controlled by `TestModeSweepSeconds` / `TestModeMaxAgeMinutes`
 
-Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob, and the active sweep stops if lease renewal fails. Each sweep is bounded by `MaxBlobsPerSweep` and logs scanned, deleted, failed, limit, and duration values.
+Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob, and the active sweep stops if lease renewal fails. Each sweep is bounded by `MaxBlobsPerSweep` and logs scanned, deleted, failed, limit, and duration values. When a sweep reaches `MaxBlobsPerSweep`, it stores its listing position on the coordination blob, and the next sweep, on any instance, resumes from there about five minutes later instead of starting again from the beginning. Large caches are therefore covered in bounded batches.
 
 ## Storage Layout
 

@@ -224,6 +224,108 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
         Assert.True(leaseCoordinator.LeaseHandle.IsDisposed);
     }
 
+    /// <summary>
+    /// Verifies that bounded sweeps resume from the stored cursor, so blobs beyond the scan limit are eventually examined.
+    /// </summary>
+    [Fact]
+    public async Task CleanupExpiredCacheIfNeededAsync_MoreBlobsThanLimit_ResumesFromStoredCursorUntilListingEnds()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        RecordingBlobContainerClient containerClient = new(
+        [
+            CreateBlob("cache/a-fresh.jpg", now.AddMinutes(-5)),
+            CreateBlob("cache/b-fresh.jpg", now.AddMinutes(-5)),
+            CreateBlob("cache/c-expired.jpg", now.AddDays(-10)),
+            CreateBlob("cache/d-expired.jpg", now.AddDays(-10)),
+            CreateBlob("cache/e-expired.jpg", now.AddDays(-10))
+        ]);
+        RecordingLeaseCoordinator leaseCoordinator = new();
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = new(
+            Enabled: true,
+            ContainerName: "cache-container",
+            ContainerRootPath: "cache",
+            MaxAge: TimeSpan.FromDays(1),
+            SweepInterval: TimeSpan.FromHours(12),
+            MaxBlobsPerSweep: 2,
+            SweepJitterSeconds: 0);
+
+        // Each sweep runs on a new service instance, as it would on another node that acquires the shared lease.
+        await CreateService(containerClient, leaseCoordinator).CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+        Assert.Empty(containerClient.DeletedBlobNames);
+        Assert.Equal("cache/c-expired.jpg", leaseCoordinator.LeaseHandle.StoredCursor);
+
+        await CreateService(containerClient, leaseCoordinator).CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+        Assert.Equal(["cache/c-expired.jpg", "cache/d-expired.jpg"], containerClient.DeletedBlobNames);
+        Assert.Equal("cache/e-expired.jpg", leaseCoordinator.LeaseHandle.StoredCursor);
+
+        await CreateService(containerClient, leaseCoordinator).CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+        Assert.Equal(
+            ["cache/c-expired.jpg", "cache/d-expired.jpg", "cache/e-expired.jpg"],
+            containerClient.DeletedBlobNames);
+        Assert.Null(leaseCoordinator.LeaseHandle.StoredCursor);
+        Assert.Equal([null, "cache/c-expired.jpg", "cache/e-expired.jpg"], containerClient.RequestedContinuationTokens);
+    }
+
+    /// <summary>
+    /// Verifies that one sweep reads several pages when the scan limit allows it and clears the cursor at the end.
+    /// </summary>
+    [Fact]
+    public async Task CleanupExpiredCacheIfNeededAsync_ListingEndsWithinLimit_ClearsCursorAndDoesNotRewriteUnchangedCursor()
+    {
+        DateTimeOffset expired = DateTimeOffset.UtcNow.AddDays(-10);
+        RecordingBlobContainerClient containerClient = new(
+        [
+            CreateBlob("cache/first.jpg", expired),
+            CreateBlob("cache/second.jpg", expired)
+        ]);
+        RecordingLeaseCoordinator leaseCoordinator = new();
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = new(
+            Enabled: true,
+            ContainerName: "cache-container",
+            ContainerRootPath: "cache",
+            MaxAge: TimeSpan.FromDays(1),
+            SweepInterval: TimeSpan.FromHours(12),
+            MaxBlobsPerSweep: 100,
+            SweepJitterSeconds: 0);
+
+        await CreateService(containerClient, leaseCoordinator).CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+
+        Assert.Equal(["cache/first.jpg", "cache/second.jpg"], containerClient.DeletedBlobNames);
+        Assert.Null(leaseCoordinator.LeaseHandle.StoredCursor);
+        Assert.Equal(0, leaseCoordinator.LeaseHandle.CursorWriteCount);
+    }
+
+    /// <summary>
+    /// Verifies that a cursor rejected by the service restarts the listing instead of failing every future sweep.
+    /// </summary>
+    [Fact]
+    public async Task CleanupExpiredCacheIfNeededAsync_StoredCursorRejected_RestartsFromBeginning()
+    {
+        RecordingBlobContainerClient containerClient = new(
+        [
+            CreateBlob("cache/expired.jpg", DateTimeOffset.UtcNow.AddDays(-10))
+        ])
+        {
+            RejectedContinuationToken = "stale-cursor"
+        };
+        RecordingLeaseCoordinator leaseCoordinator = new();
+        leaseCoordinator.LeaseHandle.StoredCursor = "stale-cursor";
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = new(
+            Enabled: true,
+            ContainerName: "cache-container",
+            ContainerRootPath: "cache",
+            MaxAge: TimeSpan.FromDays(1),
+            SweepInterval: TimeSpan.FromHours(12),
+            MaxBlobsPerSweep: 100,
+            SweepJitterSeconds: 0);
+
+        await CreateService(containerClient, leaseCoordinator).CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+
+        Assert.Equal(["stale-cursor", null], containerClient.RequestedContinuationTokens);
+        Assert.Equal(["cache/expired.jpg"], containerClient.DeletedBlobNames);
+        Assert.Null(leaseCoordinator.LeaseHandle.StoredCursor);
+    }
+
     private static AzureBlobCacheRetentionCleanupHostedService CreateService(
         RecordingBlobContainerClient containerClient,
         IAzureBlobRetentionLeaseCoordinator leaseCoordinator,
@@ -279,8 +381,59 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
         {
             GetBlobsCallCount++;
             RequestedPrefix = prefix;
-            Page<BlobItem> page = Page<BlobItem>.FromValues(blobs, continuationToken: null, new TestResponse(200));
-            return AsyncPageable<BlobItem>.FromPages([page]);
+            return new NameMarkerPageable(this);
+        }
+
+        /// <summary>
+        /// Gets the continuation tokens requested by each listing call, in order.
+        /// </summary>
+        public List<string?> RequestedContinuationTokens { get; } = [];
+
+        /// <summary>
+        /// Gets or sets a continuation token that the fake service rejects with a 400 response.
+        /// </summary>
+        public string? RejectedContinuationToken { get; init; }
+
+        private IEnumerable<Page<BlobItem>> ReadPages(string? continuationToken, int? pageSizeHint)
+        {
+            RequestedContinuationTokens.Add(continuationToken);
+            if (continuationToken is not null &&
+                string.Equals(continuationToken, RejectedContinuationToken, StringComparison.Ordinal))
+            {
+                throw new RequestFailedException(400, "The continuation token is invalid.", "OutOfRangeInput", null);
+            }
+
+            // Real markers are name-based, so deletions made while listing never shift the next page.
+            int startIndex = continuationToken is null
+                ? 0
+                : blobs.TakeWhile(blob => string.CompareOrdinal(blob.Name, continuationToken) < 0).Count();
+            int pageSize = pageSizeHint ?? int.MaxValue;
+            while (startIndex < blobs.Count)
+            {
+                BlobItem[] values = blobs.Skip(startIndex).Take(pageSize).ToArray();
+                startIndex += values.Length;
+                string? nextToken = startIndex < blobs.Count ? blobs[startIndex].Name : null;
+                yield return Page<BlobItem>.FromValues(values, nextToken, new TestResponse(200));
+            }
+
+            if (blobs.Count == 0)
+            {
+                yield return Page<BlobItem>.FromValues([], continuationToken: null, new TestResponse(200));
+            }
+        }
+
+        private sealed class NameMarkerPageable(RecordingBlobContainerClient owner) : AsyncPageable<BlobItem>
+        {
+            public override async IAsyncEnumerable<Page<BlobItem>> AsPages(
+                string? continuationToken = null,
+                int? pageSizeHint = null)
+            {
+                foreach (Page<BlobItem> page in owner.ReadPages(continuationToken, pageSizeHint))
+                {
+                    await Task.Yield();
+                    yield return page;
+                }
+            }
         }
 
         public override async Task<Response<bool>> DeleteBlobIfExistsAsync(
@@ -333,12 +486,24 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
 
         public CancellationToken LeaseLostToken => _leaseLostCancellation.Token;
 
+        public string? StoredCursor { get; set; }
+
+        public int CursorWriteCount { get; private set; }
+
+        public Task<string?> ReadSweepCursorAsync(CancellationToken cancellationToken) => Task.FromResult(StoredCursor);
+
+        public Task WriteSweepCursorAsync(string? cursor, CancellationToken cancellationToken)
+        {
+            CursorWriteCount++;
+            StoredCursor = cursor;
+            return Task.CompletedTask;
+        }
+
         public Task SignalLeaseLostAsync() => _leaseLostCancellation.CancelAsync();
 
         public ValueTask DisposeAsync()
         {
             IsDisposed = true;
-            _leaseLostCancellation.Dispose();
             return ValueTask.CompletedTask;
         }
     }
