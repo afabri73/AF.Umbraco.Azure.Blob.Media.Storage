@@ -73,9 +73,11 @@ Use prefix:
 
 Maintain consistent severity:
 
-- `LogInformation`: successful checks
+- `LogInformation`: process lifecycle events only, such as the startup confirmation that a required container is reachable
 - `LogCritical`: startup-blocking configuration/connectivity failures
-- `LogWarning`: non-blocking package warnings
+- `LogWarning`: non-blocking anomalies, such as deletion failures during a retention sweep or an invalid configuration reloaded at runtime
+
+Routine operations, including successful retention sweeps and expected lease contention between instances, are not logged. `LogDebug` and `LogTrace` are not used in package code.
 
 ## Known Build Caveat
 
