@@ -14,6 +14,7 @@
 - Added regression coverage for malformed retention values at startup and at runtime.
 - Updated the Umbraco 17 compatibility host to Umbraco CMS 17.8.2 with the official Azure Blob providers 17.2.0.
 - Updated the Umbraco 18 compatibility host to Umbraco CMS 18.3.2 with the official Azure Blob providers 18.1.0.
+- Updated the test project to `Microsoft.NET.Test.Sdk` 18.12.0 and `xunit` 2.9.3.
 - Refreshed the dependency audit snapshot, which now also records the `System.Security.Cryptography.Pkcs` advisory inherited from the lowest supported Umbraco dependency graph.
 
 ## 2.0.0 - 2026-09-11
