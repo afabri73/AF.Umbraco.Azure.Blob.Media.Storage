@@ -99,7 +99,7 @@ Behavior:
   - store the listing position on the coordination blob when the limit is reached, and resume from it about five minutes later (or after the test-mode interval when it is shorter)
   - restart from the beginning of the cache prefix after a complete pass, or when the stored position is rejected by the service
   - continue after an individual blob deletion failure
-  - log scanned, deleted, failed, limit-reached, resumed, and duration metrics
+  - log a warning with scanned, deleted, failed, limit-reached, resumed, and duration metrics only when at least one deletion fails
 
 ## Recommended Topologies
 

@@ -48,8 +48,7 @@ public sealed class AzureBlobRetentionLeaseAzuriteTests
 
             Assert.Null(secondLease);
             Assert.False(firstLease.LeaseLostToken.IsCancellationRequested);
-            Assert.Contains(LogLevel.Debug, secondLogger.LogLevels);
-            Assert.DoesNotContain(secondLogger.LogLevels, level => level >= LogLevel.Warning);
+            Assert.Empty(secondLogger.LogLevels);
         }
         finally
         {
