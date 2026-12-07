@@ -16,6 +16,7 @@
 - Updated the Umbraco 18 compatibility host to Umbraco CMS 18.3.2 with the official Azure Blob providers 18.1.0.
 - Updated the test project to `Microsoft.NET.Test.Sdk` 18.12.0 and `xunit` 2.9.3.
 - Updated the test project to `xunit.runner.visualstudio` 4.0.2.
+- Updated the test project to `coverlet.collector` 10.1.1.
 - Refreshed the dependency audit snapshot, which now also records the `System.Security.Cryptography.Pkcs` advisory inherited from the lowest supported Umbraco dependency graph.
 
 ## 2.0.0 - 2026-09-11
