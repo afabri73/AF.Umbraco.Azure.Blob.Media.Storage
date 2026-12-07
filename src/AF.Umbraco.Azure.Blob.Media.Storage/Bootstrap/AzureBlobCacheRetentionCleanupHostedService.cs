@@ -37,9 +37,17 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
     internal const int MaximumRetentionDays = 36_500;
     private const int DefaultSweepJitterSeconds = 300;
     private const int MaximumSweepJitterSeconds = 3_600;
-    private static readonly TimeSpan DefaultDisabledPoll = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan RetryOnError = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan BacklogSweepDelay = TimeSpan.FromMinutes(5);
+    private const int DefaultSweepIntervalHours = 12;
+    private const int MaximumSweepIntervalHours = 8_760;
+    private const int DefaultBacklogSweepDelaySeconds = 300;
+    private const int DefaultDisabledCheckIntervalSeconds = 300;
+    private const int DefaultScheduleCheckIntervalSeconds = 60;
+    private const int DefaultRetryDelaySeconds = 60;
+    private const int MaximumDelaySeconds = 86_400;
+    private const int MinimumLeaseDurationSeconds = 15;
+    private const int MaximumLeaseDurationSeconds = 60;
+    private const int MinimumLeaseRenewalIntervalSeconds = 5;
+    private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(DefaultRetryDelaySeconds);
     private const int MaximumListingPageSize = 5_000;
 
     private readonly SemaphoreSlim _retentionSweepLock = new(1, 1);
@@ -82,23 +90,24 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         {
             if (!TryResolveSettings(out CacheRetentionRuntimeSettings? settings))
             {
-                await Task.Delay(RetryOnError, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(DefaultRetryDelay, stoppingToken).ConfigureAwait(false);
                 continue;
             }
 
             if (!settings.Enabled)
             {
-                await Task.Delay(DefaultDisabledPoll, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(settings.DisabledCheckInterval, stoppingToken).ConfigureAwait(false);
                 continue;
             }
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
             if (now < _nextRetentionSweepUtc)
             {
+                // Waiting in bounded steps lets a reloaded configuration take effect before the next sweep.
                 TimeSpan wait = _nextRetentionSweepUtc - now;
-                if (wait > TimeSpan.FromMinutes(1))
+                if (wait > settings.ScheduleCheckInterval)
                 {
-                    wait = TimeSpan.FromMinutes(1);
+                    wait = settings.ScheduleCheckInterval;
                 }
 
                 await Task.Delay(wait, stoppingToken).ConfigureAwait(false);
@@ -128,7 +137,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 "{LogPrefix} Cache retention cleanup paused because section '{SectionPath}:CacheRetention' contains an invalid value. The configuration is read again in {RetryDelay}.",
                 LogPrefix,
                 ImageSharpSectionPath,
-                RetryOnError);
+                DefaultRetryDelay);
             settings = null;
             return false;
         }
@@ -151,6 +160,22 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             0,
             MaximumSweepJitterSeconds);
 
+        TimeSpan backlogSweepDelay = ReadSeconds(retentionSection, "BacklogSweepDelaySeconds", DefaultBacklogSweepDelaySeconds, 5, MaximumDelaySeconds);
+        TimeSpan disabledCheckInterval = ReadSeconds(retentionSection, "DisabledCheckIntervalSeconds", DefaultDisabledCheckIntervalSeconds, 5, MaximumDelaySeconds);
+        TimeSpan scheduleCheckInterval = ReadSeconds(retentionSection, "ScheduleCheckIntervalSeconds", DefaultScheduleCheckIntervalSeconds, 1, 3_600);
+        TimeSpan retryDelay = ReadSeconds(retentionSection, "RetryDelaySeconds", DefaultRetryDelaySeconds, 5, 3_600);
+        int leaseDurationSeconds = Math.Clamp(
+            retentionSection.GetValue<int?>("LeaseDurationSeconds") ?? (int)AzureBlobRetentionLeaseTiming.Default.Duration.TotalSeconds,
+            MinimumLeaseDurationSeconds,
+            MaximumLeaseDurationSeconds);
+        int leaseRenewalIntervalSeconds = Math.Clamp(
+            retentionSection.GetValue<int?>("LeaseRenewalIntervalSeconds") ?? (int)AzureBlobRetentionLeaseTiming.Default.RenewalInterval.TotalSeconds,
+            MinimumLeaseRenewalIntervalSeconds,
+            leaseDurationSeconds - MinimumLeaseRenewalIntervalSeconds);
+        AzureBlobRetentionLeaseTiming leaseTiming = new(
+            TimeSpan.FromSeconds(leaseDurationSeconds),
+            TimeSpan.FromSeconds(leaseRenewalIntervalSeconds));
+
         bool testModeEnable = retentionSection.GetValue<bool?>("TestModeEnable") ?? false;
         if (testModeEnable)
         {
@@ -164,7 +189,14 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 MaxAge: TimeSpan.FromMinutes(Math.Max(1, testModeMaxAgeMinutes)),
                 SweepInterval: TimeSpan.FromSeconds(Math.Max(5, testModeSweepSeconds)),
                 MaxBlobsPerSweep: maxBlobsPerSweep,
-                SweepJitterSeconds: sweepJitterSeconds);
+                SweepJitterSeconds: sweepJitterSeconds)
+            {
+                BacklogSweepDelay = backlogSweepDelay,
+                DisabledCheckInterval = disabledCheckInterval,
+                ScheduleCheckInterval = scheduleCheckInterval,
+                RetryDelay = retryDelay,
+                LeaseTiming = leaseTiming
+            };
         }
 
         bool enabled = retentionSection.GetValue<bool?>("Enabled") ?? false;
@@ -172,16 +204,45 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             retentionSection.GetValue<int?>("NumberOfDays") ?? 90,
             1,
             MaximumRetentionDays);
+        int sweepIntervalHours = Math.Clamp(
+            retentionSection.GetValue<int?>("SweepIntervalHours") ?? DefaultSweepIntervalHours,
+            1,
+            MaximumSweepIntervalHours);
 
         return new CacheRetentionRuntimeSettings(
             Enabled: enabled,
             ContainerName: containerName,
             ContainerRootPath: containerRootPath,
             MaxAge: TimeSpan.FromDays(numberOfDays),
-            SweepInterval: TimeSpan.FromHours(12),
+            SweepInterval: TimeSpan.FromHours(sweepIntervalHours),
             MaxBlobsPerSweep: maxBlobsPerSweep,
-            SweepJitterSeconds: sweepJitterSeconds);
+            SweepJitterSeconds: sweepJitterSeconds)
+        {
+            BacklogSweepDelay = backlogSweepDelay,
+            DisabledCheckInterval = disabledCheckInterval,
+            ScheduleCheckInterval = scheduleCheckInterval,
+            RetryDelay = retryDelay,
+            LeaseTiming = leaseTiming
+        };
     }
+
+    /// <summary>
+    /// Reads an optional interval expressed in seconds and clamps it to safe bounds.
+    /// </summary>
+    /// <param name="section">The cache-retention configuration section.</param>
+    /// <param name="key">The configuration key.</param>
+    /// <param name="defaultSeconds">The value used when the key is absent.</param>
+    /// <param name="minimumSeconds">The smallest accepted value.</param>
+    /// <param name="maximumSeconds">The largest accepted value.</param>
+    /// <returns>The clamped interval.</returns>
+    /// <exception cref="InvalidOperationException">The configured value cannot be converted to an integer.</exception>
+    private static TimeSpan ReadSeconds(
+        IConfigurationSection section,
+        string key,
+        int defaultSeconds,
+        int minimumSeconds,
+        int maximumSeconds) =>
+        TimeSpan.FromSeconds(Math.Clamp(section.GetValue<int?>(key) ?? defaultSeconds, minimumSeconds, maximumSeconds));
 
     internal async Task CleanupExpiredCacheIfNeededAsync(
         CacheRetentionRuntimeSettings settings,
@@ -205,7 +266,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 logger.LogWarning(
                     "{LogPrefix} Cache retention cleanup skipped because ImageSharp storage settings are incomplete.",
                     LogPrefix);
-                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(RetryOnError);
+                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(settings.RetryDelay);
                 return;
             }
 
@@ -216,11 +277,11 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
             string leaseBlobName = $"{cachePrefix}{LeaseBlobFileName}";
 
             await using IAzureBlobRetentionLease? retentionLease = await leaseCoordinator
-                .TryAcquireAsync(containerClient, leaseBlobName, cancellationToken)
+                .TryAcquireAsync(containerClient, leaseBlobName, cancellationToken, settings.LeaseTiming)
                 .ConfigureAwait(false);
             if (retentionLease is null)
             {
-                _nextRetentionSweepUtc = CalculateNextSweep(DateTimeOffset.UtcNow, RetryOnError, settings.SweepJitterSeconds);
+                _nextRetentionSweepUtc = CalculateNextSweep(DateTimeOffset.UtcNow, settings.RetryDelay, settings.SweepJitterSeconds);
                 return;
             }
 
@@ -245,14 +306,14 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 logger.LogWarning(
                     "{LogPrefix} Azure Blob cache retention sweep stopped because the distributed lease was lost.",
                     LogPrefix);
-                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(RetryOnError);
+                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(settings.RetryDelay);
                 return;
             }
 
             // A sweep that stopped at MaxBlobsPerSweep resumes soon from its stored cursor, so a large cache is
             // covered in bounded steps instead of waiting a full interval between batches.
-            TimeSpan nextDelay = backlogRemaining && BacklogSweepDelay < settings.SweepInterval
-                ? BacklogSweepDelay
+            TimeSpan nextDelay = backlogRemaining && settings.BacklogSweepDelay < settings.SweepInterval
+                ? settings.BacklogSweepDelay
                 : settings.SweepInterval;
             _nextRetentionSweepUtc = CalculateNextSweep(
                 DateTimeOffset.UtcNow,
@@ -270,7 +331,7 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
                 "{LogPrefix} Unable to apply Azure Blob cache retention cleanup.",
                 LogPrefix);
 
-            _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(RetryOnError);
+            _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(settings.RetryDelay);
         }
         finally
         {
@@ -492,6 +553,16 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         return now.Add(interval).AddSeconds(jitterSeconds);
     }
 
+    /// <summary>
+    /// Effective cache-retention settings resolved from configuration for one loop iteration.
+    /// </summary>
+    /// <param name="Enabled">Whether cleanup runs.</param>
+    /// <param name="ContainerName">The ImageSharp cache container.</param>
+    /// <param name="ContainerRootPath">The normalized cache root inside the container.</param>
+    /// <param name="MaxAge">The age after which a cache blob is deleted.</param>
+    /// <param name="SweepInterval">The delay between complete sweeps.</param>
+    /// <param name="MaxBlobsPerSweep">The maximum number of blobs examined by one sweep.</param>
+    /// <param name="SweepJitterSeconds">The maximum random delay added to each schedule.</param>
     internal sealed record CacheRetentionRuntimeSettings(
         bool Enabled,
         string ContainerName,
@@ -499,5 +570,31 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         TimeSpan MaxAge,
         TimeSpan SweepInterval,
         int MaxBlobsPerSweep,
-        int SweepJitterSeconds);
+        int SweepJitterSeconds)
+    {
+        /// <summary>
+        /// Gets the delay before the next sweep when the previous one stopped at <see cref="MaxBlobsPerSweep"/>.
+        /// </summary>
+        public TimeSpan BacklogSweepDelay { get; init; } = TimeSpan.FromSeconds(DefaultBacklogSweepDelaySeconds);
+
+        /// <summary>
+        /// Gets the delay between configuration checks while cleanup is disabled.
+        /// </summary>
+        public TimeSpan DisabledCheckInterval { get; init; } = TimeSpan.FromSeconds(DefaultDisabledCheckIntervalSeconds);
+
+        /// <summary>
+        /// Gets the longest wait between configuration checks while a sweep is scheduled.
+        /// </summary>
+        public TimeSpan ScheduleCheckInterval { get; init; } = TimeSpan.FromSeconds(DefaultScheduleCheckIntervalSeconds);
+
+        /// <summary>
+        /// Gets the delay before a new attempt after a failed or skipped sweep.
+        /// </summary>
+        public TimeSpan RetryDelay { get; init; } = DefaultRetryDelay;
+
+        /// <summary>
+        /// Gets the duration and renewal interval of the distributed retention lease.
+        /// </summary>
+        public AzureBlobRetentionLeaseTiming LeaseTiming { get; init; } = AzureBlobRetentionLeaseTiming.Default;
+    }
 }

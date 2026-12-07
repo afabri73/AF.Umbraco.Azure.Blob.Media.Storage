@@ -76,29 +76,38 @@ A value that cannot be converted to its type, such as `"NumberOfDays": "ninety"`
 | `NumberOfDays` | No | `90` | Clamped to `1`-`36500` days (100 years). |
 | `MaxBlobsPerSweep` | No | `10000` | Clamped to `1`-`1000000`. |
 | `SweepJitterSeconds` | No | `300` | Clamped to `0`-`3600`. |
+| `SweepIntervalHours` | No | `12` | Interval between complete sweeps in normal mode. Clamped to `1`-`8760` hours. |
+| `BacklogSweepDelaySeconds` | No | `300` | Delay before resuming a sweep that stopped at `MaxBlobsPerSweep`. Clamped to `5`-`86400`. |
+| `DisabledCheckIntervalSeconds` | No | `300` | How often the configuration is read again while cleanup is disabled. Clamped to `5`-`86400`. |
+| `ScheduleCheckIntervalSeconds` | No | `60` | Longest wait between configuration checks while a sweep is scheduled. Clamped to `1`-`3600`. |
+| `RetryDelaySeconds` | No | `60` | Delay before a new attempt after a failed or skipped sweep. Clamped to `5`-`3600`. |
+| `LeaseDurationSeconds` | No | `60` | Duration of the coordination lease. Clamped to the Azure limits `15`-`60`. |
+| `LeaseRenewalIntervalSeconds` | No | `30` | Lease renewal interval. Clamped to `5` and at most `LeaseDurationSeconds` minus `5`. |
 | `TestModeEnable` | No | `false` | Boolean. |
 | `TestModeSweepSeconds` | No | `30` | Minimum effective value: `5`. |
 | `TestModeMaxAgeMinutes` | No | `10` | Minimum effective value: `1`. |
 
 The cleanup service enumerates only the effective ImageSharp cache prefix. It does not scan alternate or fallback roots.
 
-Before enumerating, an instance acquires a renewable 60-second Azure Blob lease on `<effective-cache-prefix>/.af-cache-retention.lock`. The lease is renewed every 30 seconds and released after the sweep. When another instance owns it, the local sweep is skipped. If renewal fails, lease loss cancels the active sweep before further storage work is scheduled. The coordination blob is never deleted by retention.
+Before enumerating, an instance acquires a renewable Azure Blob lease on `<effective-cache-prefix>/.af-cache-retention.lock` for `LeaseDurationSeconds` (60 seconds by default). The lease is renewed every `LeaseRenewalIntervalSeconds` (30 seconds by default) and released after the sweep. When another instance owns it, the local sweep is skipped. If renewal fails, lease loss cancels the active sweep before further storage work is scheduled. The coordination blob is never deleted by retention.
 
 Behavior:
 
 - normal mode:
   - cleanup active only when `Enabled=true`
   - max age set by `NumberOfDays`, clamped to `1`-`36500` days
-  - sweep interval fixed at 12 hours plus randomized `SweepJitterSeconds`
+  - sweep interval set by `SweepIntervalHours` (12 hours by default) plus randomized `SweepJitterSeconds`
 - test mode (`TestModeEnable=true`):
   - cleanup forced active
   - max age set by `TestModeMaxAgeMinutes`
   - sweep interval set by `TestModeSweepSeconds`
 - both modes:
   - stop each enumeration after `MaxBlobsPerSweep` entries
-  - store the listing position on the coordination blob when the limit is reached, and resume from it about five minutes later (or after the test-mode interval when it is shorter)
+  - store the listing position on the coordination blob when the limit is reached, and resume from it after `BacklogSweepDelaySeconds` (or after the test-mode interval when it is shorter)
   - restart from the beginning of the cache prefix after a complete pass, or when the stored position is rejected by the service
   - continue after an individual blob deletion failure
+  - read the configuration again every `DisabledCheckIntervalSeconds` while cleanup is disabled, and at least every `ScheduleCheckIntervalSeconds` while a sweep is scheduled, so a reloaded configuration takes effect without a restart
+  - retry after `RetryDelaySeconds` when a sweep fails, its settings are incomplete, or another instance owns the lease
   - log a warning with scanned, deleted, failed, limit-reached, resumed, and duration metrics only when at least one deletion fails
 
 ## Recommended Topologies

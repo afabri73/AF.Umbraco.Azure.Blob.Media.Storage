@@ -153,16 +153,23 @@ The `CacheRetention` section and every key below are optional. Omitting the enti
 | `NumberOfDays` | No | `90` | Maximum cache age in normal mode. Clamped to `1`-`36500` days. |
 | `MaxBlobsPerSweep` | No | `10000` | Clamped to `1`-`1000000`. |
 | `SweepJitterSeconds` | No | `300` | Clamped to `0`-`3600`. |
+| `SweepIntervalHours` | No | `12` | Interval between complete sweeps in normal mode. Clamped to `1`-`8760` hours. |
+| `BacklogSweepDelaySeconds` | No | `300` | Delay before resuming a sweep that stopped at `MaxBlobsPerSweep`. Clamped to `5`-`86400`. |
+| `DisabledCheckIntervalSeconds` | No | `300` | How often the configuration is read again while cleanup is disabled. Clamped to `5`-`86400`. |
+| `ScheduleCheckIntervalSeconds` | No | `60` | Longest wait between configuration checks while a sweep is scheduled. Clamped to `1`-`3600`. |
+| `RetryDelaySeconds` | No | `60` | Delay before a new attempt after a failed or skipped sweep. Clamped to `5`-`3600`. |
+| `LeaseDurationSeconds` | No | `60` | Duration of the coordination lease. Clamped to the Azure limits `15`-`60`. |
+| `LeaseRenewalIntervalSeconds` | No | `30` | Lease renewal interval. Clamped to `5` and at most `LeaseDurationSeconds` minus `5`. |
 | `TestModeEnable` | No | `false` | Enables the test-mode schedule and maximum age. |
 | `TestModeSweepSeconds` | No | `30` | Minimum effective value: `5`. |
 | `TestModeMaxAgeMinutes` | No | `10` | Minimum effective value: `1`. |
 
 Behavior:
 
-- normal mode: deletes cache blobs older than `NumberOfDays` every 12 hours, plus randomized jitter
+- normal mode: deletes cache blobs older than `NumberOfDays` every `SweepIntervalHours` (12 hours by default), plus randomized jitter
 - test mode: sweep/max-age controlled by `TestModeSweepSeconds` / `TestModeMaxAgeMinutes`
 
-Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob, and the active sweep stops if lease renewal fails. Each sweep is bounded by `MaxBlobsPerSweep`. A sweep with deletion failures logs a warning with scanned, deleted, failed, limit, resumed, and duration values; a successful sweep emits no log entry. When a sweep reaches `MaxBlobsPerSweep`, it stores its listing position on the coordination blob, and the next sweep, on any instance, resumes from there about five minutes later instead of starting again from the beginning. Large caches are therefore covered in bounded batches.
+Only one application instance sweeps a cache root at a time. Instances coordinate through the renewable `cache/.af-cache-retention.lock` blob, and the active sweep stops if lease renewal fails. Each sweep is bounded by `MaxBlobsPerSweep`. A sweep with deletion failures logs a warning with scanned, deleted, failed, limit, resumed, and duration values; a successful sweep emits no log entry. When a sweep reaches `MaxBlobsPerSweep`, it stores its listing position on the coordination blob, and the next sweep, on any instance, resumes from there after `BacklogSweepDelaySeconds` (five minutes by default) instead of starting again from the beginning. Large caches are therefore covered in bounded batches.
 
 A value that cannot be converted to its type, such as `"NumberOfDays": "ninety"`, blocks application startup. When such a value is introduced while the application runs, cleanup pauses with a warning and resumes after the configuration is corrected.
 
@@ -210,6 +217,13 @@ The ImageSharp `ContainerRootPath` is the complete cache prefix. When it is omit
             "NumberOfDays": 90,
             "MaxBlobsPerSweep": 10000,
             "SweepJitterSeconds": 300,
+            "SweepIntervalHours": 12,
+            "BacklogSweepDelaySeconds": 300,
+            "DisabledCheckIntervalSeconds": 300,
+            "ScheduleCheckIntervalSeconds": 60,
+            "RetryDelaySeconds": 60,
+            "LeaseDurationSeconds": 60,
+            "LeaseRenewalIntervalSeconds": 30,
             "TestModeEnable": false,
             "TestModeSweepSeconds": 30,
             "TestModeMaxAgeMinutes": 10

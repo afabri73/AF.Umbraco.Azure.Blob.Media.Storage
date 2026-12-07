@@ -54,6 +54,7 @@ Responsibilities:
 - validates the retention section at startup and blocks startup when a value cannot be converted to its type
 - pauses cleanup with a warning, instead of stopping the host, when an invalid value is loaded at runtime
 - bounds each sweep through `MaxBlobsPerSweep` and resumes the next sweep from the listing position stored on the coordination blob
+- applies the configurable sweep interval, backlog delay, configuration-check intervals, retry delay, and lease timing (`SweepIntervalHours`, `BacklogSweepDelaySeconds`, `DisabledCheckIntervalSeconds`, `ScheduleCheckIntervalSeconds`, `RetryDelaySeconds`, `LeaseDurationSeconds`, `LeaseRenewalIntervalSeconds`)
 - applies randomized scheduling through `SweepJitterSeconds`
 - deletes expired cache blobs only under the effective ImageSharp `ContainerRootPath`
 - creates the client from the named provider options so configured client factories and retry policies are preserved
