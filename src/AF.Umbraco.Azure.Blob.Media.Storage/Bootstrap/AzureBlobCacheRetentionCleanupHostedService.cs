@@ -380,18 +380,21 @@ internal sealed class AzureBlobCacheRetentionCleanupHostedService(
         }
 
         stopwatch.Stop();
-        logger.LogInformation(
-            "{LogPrefix} Azure Blob cache retention sweep completed. Container={ContainerName}; Prefix={CachePrefix}; Scanned={ScannedCount}; Deleted={DeletedCount}; Failed={FailedCount}; LimitReached={ScanLimitReached}; Resumed={Resumed}; DurationMs={DurationMilliseconds}; MaxAge={MaxAge}.",
-            LogPrefix,
-            settings.ContainerName,
-            cachePrefix,
-            scannedCount,
-            deletedCount,
-            failedCount,
-            scanLimitReached,
-            startCursor is not null,
-            stopwatch.ElapsedMilliseconds,
-            settings.MaxAge);
+        if (failedCount > 0)
+        {
+            logger.LogWarning(
+                "{LogPrefix} Azure Blob cache retention sweep completed with deletion failures. Container={ContainerName}; Prefix={CachePrefix}; Scanned={ScannedCount}; Deleted={DeletedCount}; Failed={FailedCount}; LimitReached={ScanLimitReached}; Resumed={Resumed}; DurationMs={DurationMilliseconds}; MaxAge={MaxAge}.",
+                LogPrefix,
+                settings.ContainerName,
+                cachePrefix,
+                scannedCount,
+                deletedCount,
+                failedCount,
+                scanLimitReached,
+                startCursor is not null,
+                stopwatch.ElapsedMilliseconds,
+                settings.MaxAge);
+        }
 
         return scanLimitReached;
     }

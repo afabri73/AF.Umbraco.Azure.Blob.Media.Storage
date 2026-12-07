@@ -4,35 +4,34 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Umbraco.StorageProviders.AzureBlob.IO;
 
-namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers
+namespace AF.Umbraco.Azure.Blob.Media.Storage.Composers;
+
+/// <summary>
+/// Composes the package using official Umbraco Azure Blob storage providers.
+/// </summary>
+[ComposeAfter(typeof(global::Umbraco.Cms.Imaging.ImageSharp.ImageSharpComposer))]
+public class AzureBlobComposer : IComposer
 {
+    private const string ImageSharpFileSystemName = "ImageSharp";
+
     /// <summary>
-    /// Composes the package using official Umbraco Azure Blob storage providers.
+    /// Registers package runtime services:
+    /// Azure Blob media filesystem, ImageSharp cache, retention coordination,
+    /// and the startup fail-fast hosted services.
     /// </summary>
-    [ComposeAfter(typeof(global::Umbraco.Cms.Imaging.ImageSharp.ImageSharpComposer))]
-    public class AzureBlobComposer : IComposer
+    /// <param name="builder">The Umbraco builder.</param>
+    public void Compose(IUmbracoBuilder builder)
     {
-        private const string ImageSharpFileSystemName = "ImageSharp";
-
-        /// <summary>
-        /// Registers package runtime services:
-        /// Azure Blob media filesystem, ImageSharp cache, retention coordination,
-        /// and the startup fail-fast hosted services.
-        /// </summary>
-        /// <param name="builder">The Umbraco builder.</param>
-        public void Compose(IUmbracoBuilder builder)
+        builder.AddAzureBlobMediaFileSystem();
+        builder.AddAzureBlobFileSystem(ImageSharpFileSystemName);
+        builder.Services.PostConfigure<AzureBlobFileSystemOptions>(ImageSharpFileSystemName, options =>
         {
-            builder.AddAzureBlobMediaFileSystem();
-            builder.AddAzureBlobFileSystem(ImageSharpFileSystemName);
-            builder.Services.PostConfigure<AzureBlobFileSystemOptions>(ImageSharpFileSystemName, options =>
-            {
-                options.ContainerRootPath = AzureBlobCachePath.Resolve(options.ContainerRootPath);
-            });
-            builder.AddAzureBlobImageSharpCache(ImageSharpFileSystemName);
+            options.ContainerRootPath = AzureBlobCachePath.Resolve(options.ContainerRootPath);
+        });
+        builder.AddAzureBlobImageSharpCache(ImageSharpFileSystemName);
 
-            builder.Services.TryAddSingleton<IAzureBlobRetentionLeaseCoordinator, AzureBlobRetentionLeaseCoordinator>();
-            builder.Services.AddHostedService<AzureBlobStartupConnectivityHostedService>();
-            builder.Services.AddHostedService<AzureBlobCacheRetentionCleanupHostedService>();
-        }
+        builder.Services.TryAddSingleton<IAzureBlobRetentionLeaseCoordinator, AzureBlobRetentionLeaseCoordinator>();
+        builder.Services.AddHostedService<AzureBlobStartupConnectivityHostedService>();
+        builder.Services.AddHostedService<AzureBlobCacheRetentionCleanupHostedService>();
     }
 }

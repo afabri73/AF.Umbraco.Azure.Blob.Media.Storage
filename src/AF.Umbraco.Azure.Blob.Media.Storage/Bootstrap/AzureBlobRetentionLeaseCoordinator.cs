@@ -93,12 +93,7 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
         }
         catch (RequestFailedException ex) when (IsLeaseAcquisitionContention(ex))
         {
-            logger.LogDebug(
-                "{LogPrefix} Cache retention sweep skipped because another instance owns lease blob '{LeaseBlobName}' ({Status}/{ErrorCode}).",
-                LogPrefix,
-                leaseBlobName,
-                ex.Status,
-                ex.ErrorCode);
+            // Another instance owns the lease: skipping the sweep is the expected outcome and is not logged.
             return null;
         }
     }

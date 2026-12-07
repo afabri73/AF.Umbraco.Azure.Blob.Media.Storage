@@ -58,7 +58,7 @@ Responsibilities:
 - deletes expired cache blobs only under the effective ImageSharp `ContainerRootPath`
 - creates the client from the named provider options so configured client factories and retry policies are preserved
 - coordinates instances through a renewable lease blob, cancels the active sweep when renewal fails, and isolates individual deletion failures
-- logs scanned, deleted, failed, limit-reached, resumed, and duration metrics
+- logs a warning with scanned, deleted, failed, limit-reached, resumed, and duration metrics only when at least one deletion fails; successful sweeps and lease contention are not logged
 
 Log prefix: `[AFUABMS]`
 

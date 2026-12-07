@@ -7,7 +7,6 @@
 - Resumed bounded cache-retention sweeps from the listing position where the previous sweep stopped. When `MaxBlobsPerSweep` was reached, every sweep restarted from the beginning of the cache prefix, so on caches larger than the limit the same first entries were scanned again and later expired blobs were never examined.
 - Stored the sweep continuation token as metadata on the coordination lease blob, written under the active lease, so any instance that acquires the lease resumes from the same position. A complete pass clears it, and a token rejected by the service restarts the listing from the beginning.
 - Scheduled the next sweep about five minutes after one that stopped at the limit, instead of after the full 12-hour interval, so a large backlog is drained in bounded batches.
-- Added a `Resumed` value to the sweep completion log.
 - Added unit and Azurite regression coverage for resumable sweeps with real service markers, cursor storage across lease reacquisition, and rejected cursors.
 - Blocked application startup with a critical log when a cache-retention value cannot be converted to its type. Previously the background cleanup service threw on such a value and, with the default host behavior, stopped the application after startup.
 - Paused cache-retention cleanup with a warning, instead of stopping the host, when an invalid value is loaded through configuration reload at runtime.
@@ -18,6 +17,9 @@
 - Updated the test project to `xunit.runner.visualstudio` 4.0.2.
 - Updated the test project to `coverlet.collector` 10.1.1.
 - Refreshed the dependency audit snapshot, which now also records the `System.Security.Cryptography.Pkcs` advisory inherited from the lowest supported Umbraco dependency graph.
+- Removed the unused `Resources/AzureBlobFileSystem*.resx` files. No code read them, but they were compiled into satellite assemblies shipped in the package.
+- Renamed `AzureBlobContainerStartupBootstrap.cs` to `AzureBlobStartupConnectivityHostedService.cs` to match the type it contains.
+- Limited the cache-retention logging to anomalies: a sweep now logs a warning, with its scanned, deleted, failed, limit-reached, resumed, and duration metrics, only when at least one deletion fails. Successful sweeps no longer emit an information entry, and lease contention between instances no longer emits a debug entry.
 
 ## 2.0.0 - 2026-09-11
 
