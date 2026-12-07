@@ -103,6 +103,48 @@ public sealed class AzureBlobRetentionLeaseAzuriteTests
     }
 
     /// <summary>
+    /// Verifies that a short configured lease stays owned through renewal beyond its own duration.
+    /// </summary>
+    [AzuriteFact]
+    [Trait("Category", "Azurite")]
+    public async Task ShortConfiguredLease_IsRenewedBeyondItsDuration()
+    {
+        string connectionString = Environment.GetEnvironmentVariable(ConnectionStringEnvironmentVariable)
+            ?? throw new InvalidOperationException("Azurite connection string is required.");
+        BlobContainerClient container = new(connectionString, $"afuabms-it-{Guid.NewGuid():N}");
+
+        try
+        {
+            await container.CreateAsync();
+            AzureBlobRetentionLeaseCoordinator firstCoordinator = new(
+                NullLogger<AzureBlobRetentionLeaseCoordinator>.Instance);
+            AzureBlobRetentionLeaseCoordinator secondCoordinator = new(
+                NullLogger<AzureBlobRetentionLeaseCoordinator>.Instance);
+            AzureBlobRetentionLeaseTiming timing = new(TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5));
+            await using IAzureBlobRetentionLease firstLease = await firstCoordinator.TryAcquireAsync(
+                container,
+                LeaseBlobName,
+                CancellationToken.None,
+                timing)
+                ?? throw new InvalidOperationException("The first retention lease was not acquired.");
+
+            await Task.Delay(TimeSpan.FromSeconds(20));
+
+            await using IAzureBlobRetentionLease? secondLease = await secondCoordinator.TryAcquireAsync(
+                container,
+                LeaseBlobName,
+                CancellationToken.None,
+                timing);
+            Assert.Null(secondLease);
+            Assert.False(firstLease.LeaseLostToken.IsCancellationRequested);
+        }
+        finally
+        {
+            await container.DeleteIfExistsAsync();
+        }
+    }
+
+    /// <summary>
     /// Verifies that the sweep cursor is stored on the lease blob and survives lease release and reacquisition.
     /// </summary>
     [AzuriteFact]

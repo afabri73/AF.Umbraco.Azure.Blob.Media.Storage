@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Made the cache-retention and lease intervals configurable in `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`: `SweepIntervalHours`, `BacklogSweepDelaySeconds`, `DisabledCheckIntervalSeconds`, `ScheduleCheckIntervalSeconds`, `RetryDelaySeconds`, `LeaseDurationSeconds`, and `LeaseRenewalIntervalSeconds`. Every key is optional, keeps the previous fixed value as its default, and is clamped to documented bounds, including the 15-60 second Azure lease limit. Existing configurations need no change.
 - Resumed bounded cache-retention sweeps from the listing position where the previous sweep stopped. When `MaxBlobsPerSweep` was reached, every sweep restarted from the beginning of the cache prefix, so on caches larger than the limit the same first entries were scanned again and later expired blobs were never examined.
 - Stored the sweep continuation token as metadata on the coordination lease blob, written under the active lease, so any instance that acquires the lease resumes from the same position. A complete pass clears it, and a token rejected by the service restarts the listing from the beginning.
 - Scheduled the next sweep about five minutes after one that stopped at the limit, instead of after the full 12-hour interval, so a large backlog is drained in bounded batches.

@@ -327,6 +327,146 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
     }
 
     /// <summary>
+    /// Verifies that every scheduling and lease interval keeps its documented default when not configured.
+    /// </summary>
+    [Fact]
+    public void ResolveSettings_IntervalsNotConfigured_UsesDefaults()
+    {
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            new RecordingBlobContainerClient([]),
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:Enabled"] = "true"
+            });
+
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = service.ResolveSettings();
+
+        Assert.Equal(TimeSpan.FromHours(12), settings.SweepInterval);
+        Assert.Equal(TimeSpan.FromMinutes(5), settings.BacklogSweepDelay);
+        Assert.Equal(TimeSpan.FromMinutes(5), settings.DisabledCheckInterval);
+        Assert.Equal(TimeSpan.FromMinutes(1), settings.ScheduleCheckInterval);
+        Assert.Equal(TimeSpan.FromMinutes(1), settings.RetryDelay);
+        Assert.Equal(TimeSpan.FromSeconds(60), settings.LeaseTiming.Duration);
+        Assert.Equal(TimeSpan.FromSeconds(30), settings.LeaseTiming.RenewalInterval);
+    }
+
+    /// <summary>
+    /// Verifies that configured intervals are applied in normal mode.
+    /// </summary>
+    [Fact]
+    public void ResolveSettings_IntervalsConfigured_AppliesValues()
+    {
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            new RecordingBlobContainerClient([]),
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:Enabled"] = "true",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:SweepIntervalHours"] = "6",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:BacklogSweepDelaySeconds"] = "120",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:DisabledCheckIntervalSeconds"] = "900",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:ScheduleCheckIntervalSeconds"] = "30",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:RetryDelaySeconds"] = "240",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:LeaseDurationSeconds"] = "45",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:LeaseRenewalIntervalSeconds"] = "15"
+            });
+
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = service.ResolveSettings();
+
+        Assert.Equal(TimeSpan.FromHours(6), settings.SweepInterval);
+        Assert.Equal(TimeSpan.FromSeconds(120), settings.BacklogSweepDelay);
+        Assert.Equal(TimeSpan.FromSeconds(900), settings.DisabledCheckInterval);
+        Assert.Equal(TimeSpan.FromSeconds(30), settings.ScheduleCheckInterval);
+        Assert.Equal(TimeSpan.FromSeconds(240), settings.RetryDelay);
+        Assert.Equal(TimeSpan.FromSeconds(45), settings.LeaseTiming.Duration);
+        Assert.Equal(TimeSpan.FromSeconds(15), settings.LeaseTiming.RenewalInterval);
+    }
+
+    /// <summary>
+    /// Verifies that the shared intervals also apply in test mode, where the sweep interval comes from test-mode settings.
+    /// </summary>
+    [Fact]
+    public void ResolveSettings_TestMode_AppliesSharedIntervals()
+    {
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            new RecordingBlobContainerClient([]),
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:TestModeEnable"] = "true",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:SweepIntervalHours"] = "6",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:RetryDelaySeconds"] = "10",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:LeaseDurationSeconds"] = "20"
+            });
+
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = service.ResolveSettings();
+
+        Assert.Equal(TimeSpan.FromSeconds(30), settings.SweepInterval);
+        Assert.Equal(TimeSpan.FromSeconds(10), settings.RetryDelay);
+        Assert.Equal(TimeSpan.FromSeconds(20), settings.LeaseTiming.Duration);
+        Assert.Equal(TimeSpan.FromSeconds(15), settings.LeaseTiming.RenewalInterval);
+    }
+
+    /// <summary>
+    /// Verifies that intervals are clamped, including Azure lease limits and a renewal shorter than the lease.
+    /// </summary>
+    [Fact]
+    public void ResolveSettings_IntervalsOutOfRange_ClampsValues()
+    {
+        AzureBlobCacheRetentionCleanupHostedService service = CreateService(
+            new RecordingBlobContainerClient([]),
+            new RecordingLeaseCoordinator(),
+            new Dictionary<string, string?>
+            {
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:Enabled"] = "true",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:SweepIntervalHours"] = "0",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:BacklogSweepDelaySeconds"] = "1",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:DisabledCheckIntervalSeconds"] = int.MaxValue.ToString(),
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:ScheduleCheckIntervalSeconds"] = "-10",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:RetryDelaySeconds"] = "0",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:LeaseDurationSeconds"] = "5",
+                ["Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention:LeaseRenewalIntervalSeconds"] = "60"
+            });
+
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = service.ResolveSettings();
+
+        Assert.Equal(TimeSpan.FromHours(1), settings.SweepInterval);
+        Assert.Equal(TimeSpan.FromSeconds(5), settings.BacklogSweepDelay);
+        Assert.Equal(TimeSpan.FromDays(1), settings.DisabledCheckInterval);
+        Assert.Equal(TimeSpan.FromSeconds(1), settings.ScheduleCheckInterval);
+        Assert.Equal(TimeSpan.FromSeconds(5), settings.RetryDelay);
+        Assert.Equal(TimeSpan.FromSeconds(15), settings.LeaseTiming.Duration);
+        Assert.Equal(TimeSpan.FromSeconds(10), settings.LeaseTiming.RenewalInterval);
+    }
+
+    /// <summary>
+    /// Verifies that the configured lease timing reaches the distributed lease coordinator.
+    /// </summary>
+    [Fact]
+    public async Task CleanupExpiredCacheIfNeededAsync_ConfiguredLeaseTiming_IsPassedToCoordinator()
+    {
+        RecordingLeaseCoordinator leaseCoordinator = new();
+        AzureBlobRetentionLeaseTiming timing = new(TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(8));
+        AzureBlobCacheRetentionCleanupHostedService.CacheRetentionRuntimeSettings settings = new(
+            Enabled: true,
+            ContainerName: "cache-container",
+            ContainerRootPath: "cache",
+            MaxAge: TimeSpan.FromDays(1),
+            SweepInterval: TimeSpan.FromHours(12),
+            MaxBlobsPerSweep: 100,
+            SweepJitterSeconds: 0)
+        {
+            LeaseTiming = timing
+        };
+
+        await CreateService(new RecordingBlobContainerClient([]), leaseCoordinator)
+            .CleanupExpiredCacheIfNeededAsync(settings, CancellationToken.None);
+
+        Assert.Equal(timing, leaseCoordinator.RequestedTiming);
+    }
+
+    /// <summary>
     /// Verifies that a malformed retention value blocks startup with a clear failure instead of stopping the host later.
     /// </summary>
     [Fact]
@@ -508,11 +648,15 @@ public sealed class AzureBlobCacheRetentionCleanupHostedServiceTests
 
         public string? RequestedLeaseBlobName { get; private set; }
 
+        public AzureBlobRetentionLeaseTiming? RequestedTiming { get; private set; }
+
         public Task<IAzureBlobRetentionLease?> TryAcquireAsync(
             BlobContainerClient containerClient,
             string leaseBlobName,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            AzureBlobRetentionLeaseTiming? timing = null)
         {
+            RequestedTiming = timing;
             cancellationToken.ThrowIfCancellationRequested();
             RequestedLeaseBlobName = leaseBlobName;
             return Task.FromResult<IAzureBlobRetentionLease?>(LeaseAvailable ? LeaseHandle : null);

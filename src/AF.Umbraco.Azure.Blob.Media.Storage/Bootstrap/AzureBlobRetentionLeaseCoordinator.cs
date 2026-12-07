@@ -22,11 +22,26 @@ internal interface IAzureBlobRetentionLeaseCoordinator
     /// <param name="containerClient">The configured ImageSharp container client.</param>
     /// <param name="leaseBlobName">The blob used to coordinate the sweep.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="timing">The lease duration and renewal interval, or <see langword="null"/> for the defaults.</param>
     /// <returns>An asynchronous lease handle, or <see langword="null"/> when another instance owns the lease.</returns>
     Task<IAzureBlobRetentionLease?> TryAcquireAsync(
         BlobContainerClient containerClient,
         string leaseBlobName,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        AzureBlobRetentionLeaseTiming? timing = null);
+}
+
+/// <summary>
+/// Defines how long the retention lease is held and how often it is renewed.
+/// </summary>
+/// <param name="Duration">The lease duration. Azure Blob Storage accepts finite leases from 15 to 60 seconds.</param>
+/// <param name="RenewalInterval">The renewal interval, which must be shorter than <paramref name="Duration"/>.</param>
+internal sealed record AzureBlobRetentionLeaseTiming(TimeSpan Duration, TimeSpan RenewalInterval)
+{
+    /// <summary>
+    /// Gets the default timing: a 60-second lease renewed every 30 seconds.
+    /// </summary>
+    public static AzureBlobRetentionLeaseTiming Default { get; } = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30));
 }
 
 /// <summary>
@@ -63,15 +78,15 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
     ILogger<AzureBlobRetentionLeaseCoordinator> logger) : IAzureBlobRetentionLeaseCoordinator
 {
     private const string LogPrefix = "[AFUABMS]";
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan LeaseRenewInterval = TimeSpan.FromSeconds(30);
 
     /// <inheritdoc/>
     public async Task<IAzureBlobRetentionLease?> TryAcquireAsync(
         BlobContainerClient containerClient,
         string leaseBlobName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AzureBlobRetentionLeaseTiming? timing = null)
     {
+        AzureBlobRetentionLeaseTiming leaseTiming = timing ?? AzureBlobRetentionLeaseTiming.Default;
         BlobClient leaseBlobClient = containerClient.GetBlobClient(leaseBlobName);
 
         try
@@ -88,8 +103,8 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
         BlobLeaseClient leaseClient = leaseBlobClient.GetBlobLeaseClient();
         try
         {
-            await leaseClient.AcquireAsync(LeaseDuration, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return new RenewableBlobLease(leaseBlobClient, leaseClient, logger);
+            await leaseClient.AcquireAsync(leaseTiming.Duration, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return new RenewableBlobLease(leaseBlobClient, leaseClient, leaseTiming.RenewalInterval, logger);
         }
         catch (RequestFailedException ex) when (IsLeaseAcquisitionContention(ex))
         {
@@ -154,15 +169,21 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
     {
         private readonly BlobClient _leaseBlobClient;
         private readonly BlobLeaseClient _leaseClient;
+        private readonly TimeSpan _renewalInterval;
         private readonly ILogger _logger;
         private readonly CancellationTokenSource _leaseLostCancellation = new();
         private readonly CancellationTokenSource _renewalCancellation = new();
         private readonly Task _renewalTask;
 
-        public RenewableBlobLease(BlobClient leaseBlobClient, BlobLeaseClient leaseClient, ILogger logger)
+        public RenewableBlobLease(
+            BlobClient leaseBlobClient,
+            BlobLeaseClient leaseClient,
+            TimeSpan renewalInterval,
+            ILogger logger)
         {
             _leaseBlobClient = leaseBlobClient;
             _leaseClient = leaseClient;
+            _renewalInterval = renewalInterval;
             _logger = logger;
             _renewalTask = RenewUntilReleasedAsync(_renewalCancellation.Token);
         }
@@ -237,7 +258,7 @@ internal sealed class AzureBlobRetentionLeaseCoordinator(
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                await Task.Delay(LeaseRenewInterval, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(_renewalInterval, cancellationToken).ConfigureAwait(false);
 
                 try
                 {

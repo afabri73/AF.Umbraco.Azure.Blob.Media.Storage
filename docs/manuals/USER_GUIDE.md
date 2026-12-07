@@ -37,7 +37,7 @@ See [Configuration](../CONFIGURATION.md) for complete examples.
 
 ## Enable Retention
 
-Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again. `NumberOfDays` is clamped to `1`-`36500` days. In multi-instance deployments, a renewable lease allows only one instance to sweep a cache root at a time.
+Retention is optional and disabled by default. Enable it only after confirming the cache container and effective prefix. The cleanup removes blobs older than the configured age and cannot restore deleted cache entries; ImageSharp regenerates them when requested again. `NumberOfDays` is clamped to `1`-`36500` days. The sweep interval, the retry and backlog delays, and the lease timing can be tuned in the same `CacheRetention` section; see [Configuration](../CONFIGURATION.md#imagesharp-cache-retention) for keys, defaults, and limits. In multi-instance deployments, a renewable lease allows only one instance to sweep a cache root at a time.
 
 ## Common Problems
 
