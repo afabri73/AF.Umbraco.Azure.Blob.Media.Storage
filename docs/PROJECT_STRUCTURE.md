@@ -26,7 +26,7 @@ Primary runtime folders:
 - `Composers/`
   - package auto-composition entry point
 - `Bootstrap/`
-  - startup hosted service, cache-retention worker, and distributed lease coordinator
+  - startup hosted service (`AzureBlobStartupConnectivityHostedService.cs`), cache-retention worker, and distributed lease coordinator
 - `Configuration/`
   - shared normalization for the effective ImageSharp cache root and startup mode
 - `Middlewares/`
