@@ -21,6 +21,26 @@ This package configures Umbraco to use Azure Blob for:
 - `Umbraco.StorageProviders.AzureBlob`
 - `Umbraco.StorageProviders.AzureBlob.ImageSharp`
 
+## Current Release
+
+`2.0.0` ships runtime code only and keeps every documented configuration key, startup mode, and retention behaviour across Umbraco `15.x`-`18.x`:
+
+- **Breaking:** the public type `AzureBlobSmokeTestsMiddleware` is no longer published. Diagnostic smoke support moved to a repository-only project, so `AzureBlobComposer` is the only public type of the package. Installations that rely on auto-composition need no change; see [Upgrading from 1.0.0](#upgrading-from-100).
+- The redundant `Umbraco.Cms.Web.Common` dependency was removed: the package declares only the two official Azure Blob storage providers.
+- The compatibility hosts are protected against unattended database upgrades, and the smoke liveness route reports the Umbraco runtime level.
+- Cache retention handles coordination-blob contention by Azure error code and clamps extreme retention ages instead of overflowing.
+- Managed Identity is covered by an opt-in live Azure test with data-plane RBAC checks.
+
+The complete list of changes is in the [Changelog](docs/CHANGELOG.md#200---2026-09-11).
+
+## Previous Releases
+
+`1.0.0` is the first public release. It introduced composer-based registration on top of the official Umbraco Azure Blob providers, startup fail-fast validation of both containers, configurable ImageSharp cache-retention cleanup, and the opt-in smoke endpoints.
+
+## Unreleased Changes
+
+Changes merged after `2.0.0` and not yet published are listed under [Unreleased](docs/CHANGELOG.md#unreleased) in the changelog. They include resumable cache-retention sweeps for caches larger than `MaxBlobsPerSweep`, startup validation of malformed retention settings, retention logging limited to anomalies, and updated compatibility hosts.
+
 ## Compatibility Hosts and Local Smoke Checks
 
 - Local compatibility hosts are included under `src/Umbraco.Cms.15.x`, `src/Umbraco.Cms.16.x`, `src/Umbraco.Cms.17.x`, and `src/Umbraco.Cms.18.x`.

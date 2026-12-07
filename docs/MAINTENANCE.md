@@ -65,6 +65,8 @@ When behavior changes, update in same change set:
 - `docs/CHANGELOG.md`
 - `umbraco-marketplace.json` (if relevant)
 
+At release time, also replace the `Current Release` section of `README.md` and the release highlights at the end of the `umbraco-marketplace.json` description with the notes of the new version, and move the previous notes to `Previous Releases`. Both texts must describe the same changes as the changelog section of that version.
+
 ## Logging Conventions
 
 Use prefix:
@@ -73,9 +75,11 @@ Use prefix:
 
 Maintain consistent severity:
 
-- `LogInformation`: successful checks
+- `LogInformation`: process lifecycle events only, such as the startup confirmation that a required container is reachable
 - `LogCritical`: startup-blocking configuration/connectivity failures
-- `LogWarning`: non-blocking package warnings
+- `LogWarning`: non-blocking anomalies, such as deletion failures during a retention sweep or an invalid configuration reloaded at runtime
+
+Routine operations, including successful retention sweeps and expected lease contention between instances, are not logged. `LogDebug` and `LogTrace` are not used in package code.
 
 ## Known Build Caveat
 

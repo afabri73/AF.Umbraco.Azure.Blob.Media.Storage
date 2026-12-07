@@ -8,6 +8,8 @@
   Main package overview and quick-start details.
 - `docs/`
   Documentation index, technical references, test/security guidance, and manuals.
+- `.github/workflows/`
+  Build, test, and package verification workflow, plus secret scanning.
 - `scripts/`
   Utility scripts (including host smoke runner).
 - `src/`
@@ -29,13 +31,17 @@ Primary runtime folders:
   - startup hosted service (`AzureBlobStartupConnectivityHostedService.cs`), cache-retention worker, and distributed lease coordinator
 - `Configuration/`
   - shared normalization for the effective ImageSharp cache root and startup mode
-- `Middlewares/`
-  - optional smoke test middleware
 
 Additional notes:
 
 - `bin/` and `obj/` are build artifacts.
-- some empty folders may remain from previous refactors; they are not part of active runtime behavior.
+- `src/Directory.Build.targets` injects the package project reference into every compatibility host at build time.
+
+## Diagnostic Smoke Support
+
+- `src/AF.Umbraco.Azure.Blob.Media.Storage.SmokeTests/`
+
+Repository-only project that provides the opt-in `/smoke/*` diagnostic routes for the compatibility hosts. It is never packed or published and reaches the package only through its public API.
 
 ## Automated Tests
 
