@@ -68,6 +68,8 @@ Configuration path:
 
 The section and all its keys are optional. When the section is omitted, normal retention cleanup remains disabled.
 
+A value that cannot be converted to its type, such as `"NumberOfDays": "ninety"`, blocks application startup. When such a value is introduced while the application runs, cleanup pauses with a warning and resumes after the configuration is corrected.
+
 | Key | Required | Default | Validation |
 | --- | --- | --- | --- |
 | `Enabled` | No | `false` | Boolean. |
@@ -94,8 +96,10 @@ Behavior:
   - sweep interval set by `TestModeSweepSeconds`
 - both modes:
   - stop each enumeration after `MaxBlobsPerSweep` entries
+  - store the listing position on the coordination blob when the limit is reached, and resume from it about five minutes later (or after the test-mode interval when it is shorter)
+  - restart from the beginning of the cache prefix after a complete pass, or when the stored position is rejected by the service
   - continue after an individual blob deletion failure
-  - log scanned, deleted, failed, limit-reached, and duration metrics
+  - log scanned, deleted, failed, limit-reached, resumed, and duration metrics
 
 ## Recommended Topologies
 

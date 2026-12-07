@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Resumed bounded cache-retention sweeps from the listing position where the previous sweep stopped. When `MaxBlobsPerSweep` was reached, every sweep restarted from the beginning of the cache prefix, so on caches larger than the limit the same first entries were scanned again and later expired blobs were never examined.
+- Stored the sweep continuation token as metadata on the coordination lease blob, written under the active lease, so any instance that acquires the lease resumes from the same position. A complete pass clears it, and a token rejected by the service restarts the listing from the beginning.
+- Scheduled the next sweep about five minutes after one that stopped at the limit, instead of after the full 12-hour interval, so a large backlog is drained in bounded batches.
+- Added a `Resumed` value to the sweep completion log.
+- Added unit and Azurite regression coverage for resumable sweeps with real service markers, cursor storage across lease reacquisition, and rejected cursors.
+- Blocked application startup with a critical log when a cache-retention value cannot be converted to its type. Previously the background cleanup service threw on such a value and, with the default host behavior, stopped the application after startup.
+- Paused cache-retention cleanup with a warning, instead of stopping the host, when an invalid value is loaded through configuration reload at runtime.
+- Added regression coverage for malformed retention values at startup and at runtime.
+
 ## 2.0.0 - 2026-09-11
 
 ### Breaking changes

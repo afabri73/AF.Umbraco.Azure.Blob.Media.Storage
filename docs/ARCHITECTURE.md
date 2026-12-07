@@ -71,7 +71,7 @@ Supported topology:
 
 The effective ImageSharp root is resolved once from the named filesystem options. An empty root becomes `cache`; an explicit root is normalized and preserved. The retention service reads the same options and enumerates only that effective prefix.
 
-Retention uses `<effective-cache-prefix>/.af-cache-retention.lock` as a renewable 60-second lease blob. A competing instance skips its sweep when it cannot acquire the lease. A renewal failure cancels the owner sweep because exclusive ownership can no longer be guaranteed. Enumeration is capped by `MaxBlobsPerSweep`, schedules include configurable jitter, and structured completion logs expose scanned, deleted, failed, limit-reached, and duration values.
+Retention uses `<effective-cache-prefix>/.af-cache-retention.lock` as a renewable 60-second lease blob. A competing instance skips its sweep when it cannot acquire the lease. A renewal failure cancels the owner sweep because exclusive ownership can no longer be guaranteed. Enumeration is capped by `MaxBlobsPerSweep`; when the cap stops a sweep, its continuation token is stored as metadata on the lease blob under the active lease, and the next sweep resumes from it after a short backlog delay, so every cache blob is eventually examined. Schedules include configurable jitter, and structured completion logs expose scanned, deleted, failed, limit-reached, and duration values.
 
 ## Error Handling Model
 
