@@ -4,7 +4,6 @@
     <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);1591;1573;1574</NoWarn>
     <!--
       Diagnostic host support for the compatibility hosts only. This project is never packed and never
       shipped: the published package must contain runtime code alone, so the smoke endpoints live here
