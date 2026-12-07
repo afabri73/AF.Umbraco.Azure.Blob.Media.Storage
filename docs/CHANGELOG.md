@@ -12,6 +12,12 @@
 - Blocked application startup with a critical log when a cache-retention value cannot be converted to its type. Previously the background cleanup service threw on such a value and, with the default host behavior, stopped the application after startup.
 - Paused cache-retention cleanup with a warning, instead of stopping the host, when an invalid value is loaded through configuration reload at runtime.
 - Added regression coverage for malformed retention values at startup and at runtime.
+- Updated the Umbraco 17 compatibility host to Umbraco CMS 17.8.2 with the official Azure Blob providers 17.2.0.
+- Updated the Umbraco 18 compatibility host to Umbraco CMS 18.3.2 with the official Azure Blob providers 18.1.0.
+- Updated the test project to `Microsoft.NET.Test.Sdk` 18.12.0 and `xunit` 2.9.3.
+- Updated the test project to `xunit.runner.visualstudio` 4.0.2.
+- Updated the test project to `coverlet.collector` 10.1.1.
+- Refreshed the dependency audit snapshot, which now also records the `System.Security.Cryptography.Pkcs` advisory inherited from the lowest supported Umbraco dependency graph.
 
 ## 2.0.0 - 2026-09-11
 
