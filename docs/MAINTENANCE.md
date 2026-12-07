@@ -65,6 +65,8 @@ When behavior changes, update in same change set:
 - `docs/CHANGELOG.md`
 - `umbraco-marketplace.json` (if relevant)
 
+At release time, also replace the `Current Release` section of `README.md` and the release highlights at the end of the `umbraco-marketplace.json` description with the notes of the new version, and move the previous notes to `Previous Releases`. Both texts must describe the same changes as the changelog section of that version.
+
 ## Logging Conventions
 
 Use prefix:

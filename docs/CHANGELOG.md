@@ -20,6 +20,7 @@
 - Removed the unused `Resources/AzureBlobFileSystem*.resx` files. No code read them, but they were compiled into satellite assemblies shipped in the package.
 - Renamed `AzureBlobContainerStartupBootstrap.cs` to `AzureBlobStartupConnectivityHostedService.cs` to match the type it contains.
 - Limited the cache-retention logging to anomalies: a sweep now logs a warning, with its scanned, deleted, failed, limit-reached, resumed, and duration metrics, only when at least one deletion fails. Successful sweeps no longer emit an information entry, and lease contention between instances no longer emits a debug entry.
+- Added the 2.0.0 release notes to the README and to the Umbraco Marketplace description, with a pointer to the unreleased changes.
 
 ## 2.0.0 - 2026-09-11
 
