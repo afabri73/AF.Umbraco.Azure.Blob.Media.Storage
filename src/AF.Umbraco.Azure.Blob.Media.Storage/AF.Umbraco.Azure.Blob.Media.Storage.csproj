@@ -8,7 +8,7 @@
     <Authors>Adriano Fabri</Authors>
     <Version>2.0.0</Version>
     <Copyright>©2026 Adriano Fabri</Copyright>
-    <Description>Azure Blob media storage provider for Umbraco 15/16/17/18 (.NET 9/10). Built on Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp, it configures Azure Blob media and ImageSharp cache with auto-composition, provider-client startup validation, Managed Identity support, and bounded multi-instance cache retention.</Description>
+    <Description>Azure Blob media storage for Umbraco 15-18 on .NET 9 and .NET 10 (Umbraco 17 and 18 require .NET 10). Built on the official Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp providers, it stores the Umbraco media file system in Azure Blob Storage and caches ImageSharp transforms in Azure Blob. Supports connection strings and Managed Identity, configurable media and cache container root paths, fail-fast startup validation with CreateIfMissing or ValidateOnly modes, and optional multi-instance cache-retention cleanup (disabled by default). Auto-composed; no Program.cs changes required.</Description>
     <PackageId>AF.Umbraco.Azure.Blob.Media.Storage</PackageId>
     <PackageTags>umbraco;azure;azureblob;media;filesystemprovider;images;storage;umbraco15;umbraco16;umbraco17;umbraco18;dotnet9;dotnet10;umbraco-marketplace</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
