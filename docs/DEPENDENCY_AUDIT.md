@@ -64,7 +64,7 @@ The host projects use the latest stable patch available for each supported Umbra
 |---|---:|---|
 | 15.x | 15.4.4 | `Umbraco.Cms` (GHSA-54mj-vcvj-q3v5, moderate), `MessagePack`, `SQLitePCLRaw.lib.e_sqlite3`, `System.Security.Cryptography.Pkcs`, `MailKit`, `MimeKit`, `SixLabors.ImageSharp` |
 | 16.x | 16.5.1 | `Umbraco.Cms` (GHSA-vr9v-27gg-qgx4, moderate; GHSA-wr57-hqmp-fgvh, high), `MessagePack`, `SQLitePCLRaw.lib.e_sqlite3`, `System.Security.Cryptography.Pkcs`, `Microsoft.Build.Tasks.Core`, `MailKit`, `MimeKit`, `SixLabors.ImageSharp` |
-| 17.x | 17.8.2 | none |
+| 17.x | 17.8.3 | none |
 | 18.x | 18.3.2 | none |
 
 Umbraco 17 and 18 report a clean graph. Umbraco 15.4.4 and 16.5.1 still inherit published advisories, including one on `Umbraco.Cms` itself: both are already the latest stable patch of their major, so no upstream patch resolves them. Eliminating every warning would require dropping those supported majors or overriding their dependency graphs without upstream compatibility guarantees, so neither is applied.
