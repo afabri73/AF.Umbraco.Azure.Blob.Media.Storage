@@ -30,7 +30,34 @@ The current regression suite verifies:
 - Azure Blob ImageSharp cache resolution, cache miss, overwrite/read-back, and authorization propagation;
 - smoke upload/overwrite/read/delete plus HMAC-aware `width`, `height`, `mode=crop`, `v`, and missing-media request coverage.
 
-The storage-independent suite currently runs 63 tests on each target framework. Five additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured.
+The storage-independent suite currently runs 63 tests on each target framework. Five additional Azurite regression tests and one Azure Managed Identity integration test are discovered but skipped unless their environments are explicitly configured. CI configures Azurite, so only the Managed Identity test is skipped there.
+
+## Coverage
+
+Every `dotnet test` run measures coverage with `coverlet.msbuild`, configured in the test project. The measurement includes only the package assembly `AF.Umbraco.Azure.Blob.Media.Storage` and skips members marked as generated or excluded from coverage. The run fails when the total line or branch coverage of that assembly is below **70%** on any target framework.
+
+The threshold is the floor of the storage-independent suite, so it holds with and without the opt-in Azurite and Azure tests. Reference values on .NET 10:
+
+| Run | Line | Branch |
+| --- | --- | --- |
+| Storage-independent tests only | 71.3% | 71.6% |
+| With the Azurite regression tests (CI) | 86.6% | 80.4% |
+
+Change the threshold only in the test project (`Threshold`, `ThresholdType`, and `ThresholdStat`), never in CI commands, and never lower it to make a change pass. Each run writes a Cobertura file for each target framework to `src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/TestResults/coverage/`. Generate a local HTML report with the ReportGenerator tool pinned in the repository tool manifest:
+
+```bash
+dotnet tool restore
+dotnet reportgenerator "-reports:src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/TestResults/coverage/*.cobertura.xml" "-targetdir:coverage-report" "-reporttypes:HtmlInline"
+```
+
+## Continuous Integration Reports
+
+The [`Build and Verify Package`](../.github/workflows/build-and-verify-package.yaml) workflow installs .NET 9 and .NET 10, starts Azurite in a container, and runs the test project on both target frameworks with the Azurite regression tests enabled. The Azure Managed Identity test stays skipped in CI.
+
+The workflow publishes the reports on every run that is not cancelled, including failed runs:
+
+- a coverage summary in the job summary;
+- the `test-reports` artifact, with JUnit XML and TRX test results for each target framework, the Cobertura coverage files, and the HTML coverage report.
 
 ## Azurite Lease Regressions
 

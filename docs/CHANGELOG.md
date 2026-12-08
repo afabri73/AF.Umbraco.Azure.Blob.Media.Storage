@@ -22,6 +22,9 @@
 - Renamed `AzureBlobContainerStartupBootstrap.cs` to `AzureBlobStartupConnectivityHostedService.cs` to match the type it contains.
 - Limited the cache-retention logging to anomalies: a sweep now logs a warning, with its scanned, deleted, failed, limit-reached, resumed, and duration metrics, only when at least one deletion fails. Successful sweeps no longer emit an information entry, and lease contention between instances no longer emits a debug entry.
 - Added the 2.0.0 release notes to the README, with a pointer to the unreleased changes.
+- Enforced a 70% total line and branch coverage threshold on the package assembly, configured in the test project with `coverlet.msbuild`, which replaces `coverlet.collector`. Every `dotnet test` run now measures coverage and fails below the threshold.
+- Ran the Azurite regression tests in CI on .NET 9 and .NET 10 against an Azurite container, and published JUnit XML and TRX test results, Cobertura coverage files, and an HTML coverage report as the `test-reports` artifact, with a coverage summary in the job summary.
+- Added `JunitXml.TestLogger` 8.1.0 to the test project and pinned ReportGenerator 5.6.3 in a local tool manifest.
 - Aligned the Umbraco Marketplace metadata with the content structure of the other AF media storage packages: a single-paragraph description without release notes, documentation and license links to the repository files, descriptive screenshot captions, and tags without the redundant `Blob` and `Umbraco` entries. The NuGet package description and the README tagline now match the marketplace description, and the README states that Umbraco 17 also requires .NET 10.
 
 ## 2.0.0 - 2026-09-11
