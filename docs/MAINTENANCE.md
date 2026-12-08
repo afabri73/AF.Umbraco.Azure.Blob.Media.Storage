@@ -65,7 +65,9 @@ When behavior changes, update in same change set:
 - `docs/CHANGELOG.md`
 - `umbraco-marketplace.json` (if relevant)
 
-At release time, also replace the `Current Release` section of `README.md` and the release highlights at the end of the `umbraco-marketplace.json` description with the notes of the new version, and move the previous notes to `Previous Releases`. Both texts must describe the same changes as the changelog section of that version.
+At release time, also replace the `Current Release` section of `README.md` with the notes of the new version, and move the previous notes to `Previous Releases`. Those notes must describe the same changes as the changelog section of that version.
+
+The `umbraco-marketplace.json` description is a single paragraph that describes the released capabilities and carries no release notes, so it uses the same content structure as the other AF media storage packages: storage target and supported Umbraco and .NET versions, how media and the ImageSharp cache are stored, supported options, and auto-composition. Update it, together with the identical `Description` in the package `.csproj`, only when a release changes those capabilities.
 
 ## Logging Conventions
 

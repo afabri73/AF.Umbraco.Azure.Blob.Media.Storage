@@ -21,7 +21,8 @@
 - Removed the unused `Resources/AzureBlobFileSystem*.resx` files. No code read them, but they were compiled into satellite assemblies shipped in the package.
 - Renamed `AzureBlobContainerStartupBootstrap.cs` to `AzureBlobStartupConnectivityHostedService.cs` to match the type it contains.
 - Limited the cache-retention logging to anomalies: a sweep now logs a warning, with its scanned, deleted, failed, limit-reached, resumed, and duration metrics, only when at least one deletion fails. Successful sweeps no longer emit an information entry, and lease contention between instances no longer emits a debug entry.
-- Added the 2.0.0 release notes to the README and to the Umbraco Marketplace description, with a pointer to the unreleased changes.
+- Added the 2.0.0 release notes to the README, with a pointer to the unreleased changes.
+- Aligned the Umbraco Marketplace metadata with the content structure of the other AF media storage packages: a single-paragraph description without release notes, documentation and license links to the repository files, descriptive screenshot captions, and tags without the redundant `Blob` and `Umbraco` entries. The NuGet package description and the README tagline now match the marketplace description, and the README states that Umbraco 17 also requires .NET 10.
 
 ## 2.0.0 - 2026-09-11
 

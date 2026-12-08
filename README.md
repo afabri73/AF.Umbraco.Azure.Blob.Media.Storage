@@ -1,6 +1,6 @@
 # AF.Umbraco.Azure.Blob.Media.Storage
 
-Azure Blob media storage provider for Umbraco 15/16/17/18 on .NET 9/10.
+Azure Blob media storage for Umbraco 15-18 on .NET 9 and .NET 10 (Umbraco 17 and 18 require .NET 10).
 
 This package configures Umbraco to use Azure Blob for:
 
@@ -14,7 +14,7 @@ This package configures Umbraco to use Azure Blob for:
 ## Compatibility
 
 - Umbraco CMS: `15.x`, `16.x`, `17.x`, `18.x`
-- .NET: `9.0`, `10.0` (Umbraco 18.x requires `10.0`)
+- .NET: `9.0`, `10.0` (Umbraco 17.x and 18.x require `10.0`)
 
 ## Dependencies
 
