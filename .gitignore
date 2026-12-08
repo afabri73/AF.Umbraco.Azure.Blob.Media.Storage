@@ -119,3 +119,7 @@ _directives/
 handoff/
 _handoff/
 output/
+
+# Test and coverage reports
+test-results/
+coverage-report/

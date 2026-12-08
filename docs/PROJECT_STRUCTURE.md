@@ -9,7 +9,9 @@
 - `docs/`
   Documentation index, technical references, test/security guidance, and manuals.
 - `.github/workflows/`
-  Build, test, and package verification workflow, plus secret scanning.
+  Build, test, coverage, and package verification workflow with test and coverage reports, plus secret scanning.
+- `.config/dotnet-tools.json`
+  Local .NET tool manifest that pins ReportGenerator for coverage reports.
 - `scripts/`
   Utility scripts (including host smoke runner).
 - `src/`

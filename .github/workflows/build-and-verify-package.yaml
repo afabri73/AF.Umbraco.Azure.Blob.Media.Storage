@@ -17,6 +17,10 @@ env:
   PROJECT_PATH: src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj
   TEST_PROJECT_PATH: src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/AF.Umbraco.Azure.Blob.Media.Storage.Tests.csproj
   PACKAGE_OUTPUT_DIRECTORY: output
+  TEST_RESULTS_DIRECTORY: test-results
+  COVERAGE_DIRECTORY: src/AF.Umbraco.Azure.Blob.Media.Storage.Tests/TestResults/coverage
+  COVERAGE_REPORT_DIRECTORY: coverage-report
+  AZURITE_IMAGE: mcr.microsoft.com/azure-storage/azurite:3.38.0
 
 jobs:
   build-and-verify:
@@ -29,10 +33,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            9.0.x
+            10.0.x
 
       - name: Restore
         run: dotnet restore $SOLUTION_PATH
+
+      - name: Restore local tools
+        run: dotnet tool restore
 
       - name: Verify formatting
         run: dotnet format $SOLUTION_PATH --verify-no-changes --no-restore --verbosity quiet
@@ -43,8 +52,50 @@ jobs:
       - name: Build solution
         run: dotnet build $SOLUTION_PATH -c Release --no-restore --maxcpucount:1 /p:GeneratePackageOnBuild=false
 
+      - name: Start Azurite
+        run: |
+          docker run -d --name azurite -p 10000:10000 "$AZURITE_IMAGE" \
+            azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+          for attempt in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:10000/; then exit 0; fi
+            sleep 1
+          done
+          docker logs azurite
+          exit 1
+
+      # Coverage collection and the coverage threshold are configured in the test project.
       - name: Test
-        run: dotnet test $TEST_PROJECT_PATH -c Release --no-build --no-restore /p:GeneratePackageOnBuild=false
+        env:
+          AFUABMS_AZURITE_CONNECTION_STRING: UseDevelopmentStorage=true
+        run: >-
+          dotnet test $TEST_PROJECT_PATH -c Release --no-build --no-restore /p:GeneratePackageOnBuild=false
+          --results-directory $TEST_RESULTS_DIRECTORY
+          --logger "junit;LogFilePath=$GITHUB_WORKSPACE/$TEST_RESULTS_DIRECTORY/junit/{assembly}.{framework}.xml"
+          --logger "trx;LogFilePrefix=tests"
+
+      - name: Generate coverage report
+        if: ${{ !cancelled() }}
+        run: |
+          if ! compgen -G "$COVERAGE_DIRECTORY/*.cobertura.xml" > /dev/null; then
+            echo "No coverage file was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          dotnet reportgenerator \
+            "-reports:$COVERAGE_DIRECTORY/*.cobertura.xml" \
+            "-targetdir:$COVERAGE_REPORT_DIRECTORY" \
+            "-reporttypes:HtmlInline;Cobertura;MarkdownSummaryGithub"
+          cat "$COVERAGE_REPORT_DIRECTORY/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            ${{ env.TEST_RESULTS_DIRECTORY }}
+            ${{ env.COVERAGE_DIRECTORY }}
+            ${{ env.COVERAGE_REPORT_DIRECTORY }}
+          if-no-files-found: warn
 
       - name: Dependency audit
         run: dotnet list $SOLUTION_PATH package --vulnerable --include-transitive --no-restore
