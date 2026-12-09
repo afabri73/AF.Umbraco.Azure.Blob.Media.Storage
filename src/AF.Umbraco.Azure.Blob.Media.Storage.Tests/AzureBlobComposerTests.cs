@@ -78,6 +78,7 @@ public sealed class AzureBlobComposerTests
 
         public ILoggerFactory BuilderLoggerFactory => NullLoggerFactory.Instance;
 
+        // IUmbracoBuilder still declares this obsolete member on the supported majors, so the test double must implement it.
 #pragma warning disable CS0618
         public global::Umbraco.Cms.Core.Hosting.IHostingEnvironment? BuilderHostingEnvironment => null;
 #pragma warning restore CS0618
