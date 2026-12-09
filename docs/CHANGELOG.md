@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-09
+
 ### Changes
 
 - Made the cache-retention and lease intervals configurable in `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`: `SweepIntervalHours`, `BacklogSweepDelaySeconds`, `DisabledCheckIntervalSeconds`, `ScheduleCheckIntervalSeconds`, `RetryDelaySeconds`, `LeaseDurationSeconds`, and `LeaseRenewalIntervalSeconds`. Every key is optional, keeps the previous fixed value as its default, and is clamped to documented bounds, including the 15-60 second Azure lease limit. Existing configurations need no change.
@@ -16,7 +18,6 @@
 - Updated the Umbraco 18 compatibility host to Umbraco CMS 18.3.2 with the official Azure Blob providers 18.1.0.
 - Updated the test project to `Microsoft.NET.Test.Sdk` 18.12.0 and `xunit` 2.9.3.
 - Updated the test project to `xunit.runner.visualstudio` 4.0.2.
-- Updated the test project to `coverlet.collector` 10.1.1.
 - Refreshed the dependency audit snapshot, which now also records the `System.Security.Cryptography.Pkcs` advisory inherited from the lowest supported Umbraco dependency graph.
 - Removed the unused `Resources/AzureBlobFileSystem*.resx` files. No code read them, but they were compiled into satellite assemblies shipped in the package.
 - Renamed `AzureBlobContainerStartupBootstrap.cs` to `AzureBlobStartupConnectivityHostedService.cs` to match the type it contains.
@@ -26,6 +27,7 @@
 - Ran the Azurite regression tests in CI on .NET 9 and .NET 10 against an Azurite container, and published JUnit XML and TRX test results, Cobertura coverage files, and an HTML coverage report as the `test-reports` artifact, with a coverage summary in the job summary.
 - Added `JunitXml.TestLogger` 8.1.0 to the test project and pinned ReportGenerator 5.6.3 in a local tool manifest.
 - Aligned the Umbraco Marketplace metadata with the content structure of the other AF media storage packages: a single-paragraph description without release notes, documentation and license links to the repository files, descriptive screenshot captions, and tags without the redundant `Blob` and `Umbraco` entries. The NuGet package description and the README tagline now match the marketplace description, and the README states that Umbraco 17 also requires .NET 10.
+- Fixed the `All hosts` VS Code compound, which could leave a host, usually Umbraco 18, silently not started: the solution build now runs once as the compound `preLaunchTask`, and the compound uses hidden Kestrel configurations without their own pre-launch build.
 
 ## 2.0.0 - 2026-09-11
 

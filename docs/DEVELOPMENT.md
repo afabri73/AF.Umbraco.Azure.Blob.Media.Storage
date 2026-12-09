@@ -58,12 +58,15 @@ configurations in a single action. Every host keeps its own debug session, break
 Console, and `stopAll` terminates all sessions when one is stopped. Only Kestrel configurations
 participate, because the IIS Express profiles run on Windows only.
 
-All four compound configurations share the `build all hosts` task, which invokes MSBuild once on
-`src/AF.Umbraco.Azure.Blob.Media.Storage.sln`. A single invocation is required: the hosts reference
-the same package project, so parallel per-project builds write to the same `obj/` and `bin/`
-folders and fail non-deterministically, usually reporting `Unable to use package assets cache due
-to I/O error`. VS Code does not start a second instance of a task already running, so the remaining
-configurations wait for the build in progress.
+The compound runs the `build all hosts` task once, as its own `preLaunchTask`, which invokes
+MSBuild once on `src/AF.Umbraco.Azure.Blob.Media.Storage.sln` before any host starts. It references
+four hidden Kestrel configurations, `Umbraco 15.x (Kestrel, All hosts)` to
+`Umbraco 18.x (Kestrel, All hosts)`, that declare no `preLaunchTask` of their own. A single build is
+required: the hosts reference the same package project, so concurrent builds write to the same
+`obj/` and `bin/` folders and fail non-deterministically with file-lock errors such as `MSB4018`.
+When every configuration declared the same `preLaunchTask`, one host, usually the last one, could
+silently fail to start. The visible Kestrel configurations keep their `preLaunchTask`, so a single
+host still builds before it starts.
 
 Compounds provide no ordering or delay primitive, so a staggered start is not available and would
 not help: the contention happens during the build, not at runtime.
@@ -172,7 +175,7 @@ Azure `401` and `403` responses are propagated as authorization failures. They a
 
 ## Verify a Packed Package
 
-The current published release version is `2.0.0`. Use the exact generated package version when running the verifier.
+The current published release version is `2.1.0`. Use the exact generated package version when running the verifier.
 
 ```bash
 dotnet pack src/AF.Umbraco.Azure.Blob.Media.Storage/AF.Umbraco.Azure.Blob.Media.Storage.csproj -c Release --no-build -o output

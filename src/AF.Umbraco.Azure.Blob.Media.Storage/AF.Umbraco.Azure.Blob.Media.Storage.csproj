@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <Title>AF Umbraco Azure Blob Media Storage</Title>
     <Authors>Adriano Fabri</Authors>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Copyright>©2026 Adriano Fabri</Copyright>
     <Description>Azure Blob media storage for Umbraco 15-18 on .NET 9 and .NET 10 (Umbraco 17 and 18 require .NET 10). Built on the official Umbraco.StorageProviders.AzureBlob and Umbraco.StorageProviders.AzureBlob.ImageSharp providers, it stores the Umbraco media file system in Azure Blob Storage and caches ImageSharp transforms in Azure Blob. Supports connection strings and Managed Identity, configurable media and cache container root paths, fail-fast startup validation with CreateIfMissing or ValidateOnly modes, and optional multi-instance cache-retention cleanup (disabled by default). Auto-composed; no Program.cs changes required.</Description>
     <PackageId>AF.Umbraco.Azure.Blob.Media.Storage</PackageId>
@@ -16,11 +16,11 @@
     <RepositoryUrl>https://github.com/afabri73/AF.Umbraco.Azure.Blob.Media.Storage</RepositoryUrl>
     <RepositoryType>Git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>2.0.0 - Breaking: the public type AzureBlobSmokeTestsMiddleware is no longer published and diagnostic smoke support moved out of the package, leaving AzureBlobComposer as the only public type and shipping runtime code only. Installations relying on auto-composition are unaffected. Also hardens the compatibility hosts against unattended database upgrades and drops the redundant Umbraco.Cms.Web.Common dependency.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.1.0 - Backward-compatible feature release: the cache-retention sweep interval, backlog delay, retry delay, and lease timing are configurable with the previous values as defaults; bounded sweeps resume from where the previous sweep stopped; malformed retention values block startup instead of stopping the host later; retention logging is limited to anomalies. Existing configurations need no change.</PackageReleaseNotes>
     <PackageIconUrl />
     <PackageIcon>Logo.jpg</PackageIcon>
     <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <PackageVersion>2.0.0</PackageVersion>
+    <PackageVersion>2.1.0</PackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\brand\Logo.jpg" Pack="true" PackagePath="\" Link="Logo.jpg">
