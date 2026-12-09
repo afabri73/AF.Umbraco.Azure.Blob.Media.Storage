@@ -26,6 +26,7 @@
 - Ran the Azurite regression tests in CI on .NET 9 and .NET 10 against an Azurite container, and published JUnit XML and TRX test results, Cobertura coverage files, and an HTML coverage report as the `test-reports` artifact, with a coverage summary in the job summary.
 - Added `JunitXml.TestLogger` 8.1.0 to the test project and pinned ReportGenerator 5.6.3 in a local tool manifest.
 - Aligned the Umbraco Marketplace metadata with the content structure of the other AF media storage packages: a single-paragraph description without release notes, documentation and license links to the repository files, descriptive screenshot captions, and tags without the redundant `Blob` and `Umbraco` entries. The NuGet package description and the README tagline now match the marketplace description, and the README states that Umbraco 17 also requires .NET 10.
+- Fixed the `All hosts` VS Code compound, which could leave a host, usually Umbraco 18, silently not started: the solution build now runs once as the compound `preLaunchTask`, and the compound uses hidden Kestrel configurations without their own pre-launch build.
 
 ## 2.0.0 - 2026-09-11
 

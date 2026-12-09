@@ -56,17 +56,54 @@
       "request": "launch",
       "projectPath": "${workspaceFolder}/src/Umbraco.Cms.18.x/Umbraco.Cms.18.x.csproj",
       "preLaunchTask": "build Umbraco.Cms.18.x"
+    },
+    {
+      "name": "Umbraco 15.x (Kestrel, All hosts)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Umbraco.Cms.15.x/Umbraco.Cms.15.x.csproj",
+      "presentation": {
+        "hidden": true
+      }
+    },
+    {
+      "name": "Umbraco 16.x (Kestrel, All hosts)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Umbraco.Cms.16.x/Umbraco.Cms.16.x.csproj",
+      "presentation": {
+        "hidden": true
+      }
+    },
+    {
+      "name": "Umbraco 17.x (Kestrel, All hosts)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Umbraco.Cms.17.x/Umbraco.Cms.17.x.csproj",
+      "presentation": {
+        "hidden": true
+      }
+    },
+    {
+      "name": "Umbraco 18.x (Kestrel, All hosts)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Umbraco.Cms.18.x/Umbraco.Cms.18.x.csproj",
+      "presentation": {
+        "hidden": true
+      }
     }
   ],
   "compounds": [
     {
       "name": "All hosts",
       "configurations": [
-        "Umbraco 15.x (Kestrel)",
-        "Umbraco 16.x (Kestrel)",
-        "Umbraco 17.x (Kestrel)",
-        "Umbraco 18.x (Kestrel)"
+        "Umbraco 15.x (Kestrel, All hosts)",
+        "Umbraco 16.x (Kestrel, All hosts)",
+        "Umbraco 17.x (Kestrel, All hosts)",
+        "Umbraco 18.x (Kestrel, All hosts)"
       ],
+      "preLaunchTask": "build all hosts",
       "stopAll": true,
       "presentation": {
         "group": "compounds"
