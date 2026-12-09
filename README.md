@@ -23,23 +23,25 @@ This package configures Umbraco to use Azure Blob for:
 
 ## Current Release
 
-`2.0.0` ships runtime code only and keeps every documented configuration key, startup mode, and retention behaviour across Umbraco `15.x`-`18.x`:
+`2.1.0` is a backward-compatible feature release across Umbraco `15.x`-`18.x`. Existing configurations need no change:
 
-- **Breaking:** the public type `AzureBlobSmokeTestsMiddleware` is no longer published. Diagnostic smoke support moved to a repository-only project, so `AzureBlobComposer` is the only public type of the package. Installations that rely on auto-composition need no change; see [Upgrading from 1.0.0](#upgrading-from-100).
-- The redundant `Umbraco.Cms.Web.Common` dependency was removed: the package declares only the two official Azure Blob storage providers.
-- The compatibility hosts are protected against unattended database upgrades, and the smoke liveness route reports the Umbraco runtime level.
-- Cache retention handles coordination-blob contention by Azure error code and clamps extreme retention ages instead of overflowing.
-- Managed Identity is covered by an opt-in live Azure test with data-plane RBAC checks.
+- The cache-retention sweep interval, backlog delay, retry delay, and coordination-lease timing are configurable in `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`. Every key is optional, keeps the previous fixed value as its default, and is clamped to documented bounds.
+- Bounded cache-retention sweeps resume from the listing position where the previous sweep stopped, so caches larger than `MaxBlobsPerSweep` are fully covered and a backlog is drained in bounded batches.
+- Malformed cache-retention values block startup with a critical log, and an invalid value loaded at runtime pauses cleanup with a warning instead of stopping the host.
+- Cache-retention logging is limited to anomalies, and the unused localization resources are no longer shipped in the package.
+- The Umbraco 17 and 18 compatibility hosts run Umbraco CMS 17.8.3 and 18.3.2.
 
-The complete list of changes is in the [Changelog](docs/CHANGELOG.md#200---2026-09-11).
+The complete list of changes is in the [Changelog](docs/CHANGELOG.md#210---2026-12-09).
 
 ## Previous Releases
+
+`2.0.0` shipped runtime code only. The public type `AzureBlobSmokeTestsMiddleware` was no longer published, leaving `AzureBlobComposer` as the only public type, and the redundant `Umbraco.Cms.Web.Common` dependency was removed; see [Upgrading from 1.0.0](#upgrading-from-100) and the [Changelog](docs/CHANGELOG.md#200---2026-09-11).
 
 `1.0.0` is the first public release. It introduced composer-based registration on top of the official Umbraco Azure Blob providers, startup fail-fast validation of both containers, configurable ImageSharp cache-retention cleanup, and the opt-in smoke endpoints.
 
 ## Unreleased Changes
 
-Changes merged after `2.0.0` and not yet published are listed under [Unreleased](docs/CHANGELOG.md#unreleased) in the changelog. They include resumable cache-retention sweeps for caches larger than `MaxBlobsPerSweep`, startup validation of malformed retention settings, retention logging limited to anomalies, and updated compatibility hosts.
+Changes merged after `2.1.0` and not yet published are listed under [Unreleased](docs/CHANGELOG.md#unreleased) in the changelog.
 
 ## Compatibility Hosts and Local Smoke Checks
 
@@ -61,7 +63,7 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey`. The tracked `appsettings.js
 ## Installation
 
 ```bash
-dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 2.0.0
+dotnet add package AF.Umbraco.Azure.Blob.Media.Storage --version 2.1.0
 ```
 
 ### Upgrading from 1.0.0

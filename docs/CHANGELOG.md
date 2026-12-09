@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-09
+
 ### Changes
 
 - Made the cache-retention and lease intervals configurable in `Umbraco:Storage:AzureBlob:ImageSharp:CacheRetention`: `SweepIntervalHours`, `BacklogSweepDelaySeconds`, `DisabledCheckIntervalSeconds`, `ScheduleCheckIntervalSeconds`, `RetryDelaySeconds`, `LeaseDurationSeconds`, and `LeaseRenewalIntervalSeconds`. Every key is optional, keeps the previous fixed value as its default, and is clamped to documented bounds, including the 15-60 second Azure lease limit. Existing configurations need no change.
